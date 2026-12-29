@@ -183,9 +183,25 @@ class XimeApplication : Application(), ImageLoaderFactory {
                 // 内部自动升级为 fullCheck 维护。与输入法服务共享 deploymentLock，
                 // 不会重复触发编译。
                 RimeConfigHelper.ensureDeployment(this@XimeApplication)
+                cleanupSingleCharUserDictOnce()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to pre-initialize Rime engine", e)
             }
+        }
+    }
+
+    /** 一次性清理旧版本遗留的单字用户词条（自造词至少 2 个字）。 */
+    private fun cleanupSingleCharUserDictOnce() {
+        if (SettingsPreferences.isSingleCharUserDictCleaned(this)) return
+        val removed = runCatching {
+            com.kingzcheung.xime.settings.UserDictIoManager.purgeSingleCharEntries(this)
+        }.getOrElse {
+            Log.e(TAG, "Failed to clean single-character user dict entries", it)
+            -1
+        }
+        if (removed >= 0) {
+            SettingsPreferences.setSingleCharUserDictCleaned(this, true)
+            if (removed > 0) Log.i(TAG, "Cleaned $removed single-character user dict entries")
         }
     }
 }

@@ -148,6 +148,15 @@ T9DigitUserDictCore::Memorize(const std::string& digits,
   if (digits.empty() || text.empty() || pinyin.empty())
     return ops;
 
+  // 自造词至少 2 个字（按 UTF-8 码点计），单字不写入数字用户词库
+  size_t text_length = 0;
+  for (unsigned char c : text) {
+    if ((c & 0xC0) != 0x80)
+      ++text_length;
+  }
+  if (text_length < 2)
+    return ops;
+
   // 计算完整拼音数字码 C(W)
   // PinyinToDigitCode 内部已做声调归一化，带调拼音（如 "lì hù"）能正确映射。
   std::string full_code = PinyinToFullCode(pinyin);

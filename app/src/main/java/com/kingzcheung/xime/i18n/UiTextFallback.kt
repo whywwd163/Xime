@@ -172,6 +172,7 @@ internal object UiTextFallback {
         R.string.s_wenjianguoda_chaoguo_mb_buxian_d5be8 to "文件过大（超过 %1\$s MB），不像是码表",
         R.string.s_daorushibai_yinqingjujuelezheg_d34a6 to "导入失败：引擎拒绝了这个文件",
         R.string.s_cibunenghanzhibiaofuhuohuanxing to "词不能含制表符或换行",
+        R.string.s_ci_zhishao_lianggezi to "词至少要 2 个字",
         R.string.s_bianmabunenghanzhibiaofuhuohua_4b44f to "编码不能含制表符或换行",
         R.string.s_pinlvyaotianzhengzhengshu_liuk_64c40 to "频率要填正整数（留空即 1）",
         R.string.s_xierushibai_yinqingmeiyoujiesh_be409 to "写入失败：引擎没有接受这条词条",

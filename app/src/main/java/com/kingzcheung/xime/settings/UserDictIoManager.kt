@@ -38,6 +38,8 @@ object UserDictIoManager {
     private const val IMPORT_TEMP_NAME = "userdict_import.txt"
     /** 单条增删用的临时码表（与整库导入分开，避免互相覆盖）。 */
     private const val EDIT_TEMP_NAME = "userdict_edit.txt"
+    /** 一次性清理单字条目用的临时码表。 */
+    private const val CLEANUP_TEMP_NAME = "userdict_cleanup.txt"
 
     /**
      * 列出本机用户词库，按名称升序。
@@ -158,6 +160,10 @@ object UserDictIoManager {
         if (c.any { it == '\t' || it == '\n' || it == '\r' }) {
             return EntryInputCheck.Error(tr(R.string.s_bianmabunenghanzhibiaofuhuohua_4b44f))
         }
+        // 自造词至少 2 个字（按 Unicode 码点计，避免生僻字/emoji 被 UTF-16 长度误判）
+        if (w.codePointCount(0, w.length) < 2) {
+            return EntryInputCheck.Error(tr(R.string.s_ci_zhishao_lianggezi))
+        }
         val text = weightText.trim()
         val commits = if (text.isEmpty()) DEFAULT_COMMITS else (text.toIntOrNull() ?: 0)
         if (commits <= 0) return EntryInputCheck.Error(tr(R.string.s_pinlvyaotianzhengzhengshu_liuk_64c40))
@@ -192,6 +198,40 @@ object UserDictIoManager {
     /** 单行文本码表：`词<TAB>码<TAB>频率`。 */
     internal fun codeTableText(word: String, code: String, commits: Int): String =
         "$word\t$code\t$commits\n"
+
+    /** 单字条目的删除标记码表（按 Unicode 码点计字数）。纯函数。 */
+    internal fun singleCharDeleteTable(entries: List<DictEntry>): String = buildString {
+        entries.filter { it.word.codePointCount(0, it.word.length) < 2 }.forEach {
+            append(codeTableText(it.word, it.code, DELETED_COMMITS))
+        }
+    }
+
+    /**
+     * 清理所有用户词库中的单字条目（旧版本遗留）。以频率 -1 写入删除标记，
+     * 与 [deleteEntry] 共用导入通道。需在引擎初始化后于 IO 线程调用。
+     *
+     * @return 清理的条目数；引擎未就绪或写入失败返回 -1（调用方不要置完成标记，下次重试）
+     */
+    fun purgeSingleCharEntries(context: Context): Int {
+        if (!RimeEngine.isInitialized()) return -1
+        var total = 0
+        for (dict in list(context)) {
+            val text = singleCharDeleteTable(readEntries(dict.name))
+            if (text.isEmpty()) continue
+            val temp = File(context.cacheDir, CLEANUP_TEMP_NAME)
+            val count = try {
+                temp.writeText(text, Charsets.UTF_8)
+                RimeEngine.getInstance().importUserDict(dict.name, temp.absolutePath)
+            } catch (_: Exception) {
+                -1
+            } finally {
+                temp.delete()
+            }
+            if (count <= 0) return -1
+            total += count
+        }
+        return total
+    }
 
     /**
      * 把单行码表写进指定词库：与整库导入共用 `importUserDict`，只是文件里只有一行。

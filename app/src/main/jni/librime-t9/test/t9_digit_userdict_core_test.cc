@@ -154,6 +154,12 @@ TEST(T9DigitUserDictCoreTest, Memorize_NewWord_LookupByDee) {
   EXPECT_EQ(again[0].text, "几户表");
 }
 
+TEST(T9DigitUserDictCoreTest, Memorize_SingleChar_Ignored) {
+  T9DigitUserDictCore core;
+  EXPECT_TRUE(core.Memorize("54482", "几", "ji").empty());
+  EXPECT_TRUE(core.Lookup("54482", 0).empty());
+}
+
 TEST(T9DigitUserDictCoreTest, Lookup_EmptyForUnmatchedKey) {
   T9DigitUserDictCore core;
   core.Memorize("54482", "几户表", "ji hu biao");

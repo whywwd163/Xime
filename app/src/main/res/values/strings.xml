@@ -171,6 +171,7 @@
     <string name="s_wenjianguoda_chaoguo_mb_buxian_d5be8">文件过大（超过 %1$s MB），不像是码表</string>
     <string name="s_daorushibai_yinqingjujuelezheg_d34a6">导入失败：引擎拒绝了这个文件</string>
     <string name="s_cibunenghanzhibiaofuhuohuanxing">词不能含制表符或换行</string>
+    <string name="s_ci_zhishao_lianggezi">词至少要 2 个字</string>
     <string name="s_bianmabunenghanzhibiaofuhuohua_4b44f">编码不能含制表符或换行</string>
     <string name="s_pinlvyaotianzhengzhengshu_liuk_64c40">频率要填正整数（留空即 1）</string>
     <string name="s_xierushibai_yinqingmeiyoujiesh_be409">写入失败：引擎没有接受这条词条</string>

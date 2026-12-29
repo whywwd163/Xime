@@ -19,6 +19,8 @@ object SettingsPreferences {
     /** default.custom.yaml 的 schema_list 是否已迁移进 prefs（一次性）。 */
     private const val KEY_DEFAULT_CUSTOM_MIGRATED = "default_custom_schema_list_migrated"
     private const val KEY_SCHEME_SELECTION_MIGRATED = "scheme_selection_v2_migrated"
+    /** 旧版遗留的单字用户词条是否已一次性清理。 */
+    private const val KEY_SINGLE_CHAR_USERDICT_CLEANED = "single_char_userdict_cleaned"
     private const val KEY_PENDING_DICT_MERGE = "pending_dict_merge"
     private const val KEY_SETUP_COMPLETED = "setup_completed"
     private const val KEY_DARK_MODE = "dark_mode"
@@ -470,6 +472,13 @@ object SettingsPreferences {
     
     fun setSmartPredictionEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SMART_PREDICTION_ENABLED, enabled).apply()
+    }
+
+    fun isSingleCharUserDictCleaned(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_SINGLE_CHAR_USERDICT_CLEANED, false)
+
+    fun setSingleCharUserDictCleaned(context: Context, cleaned: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_SINGLE_CHAR_USERDICT_CLEANED, cleaned).apply()
     }
     
     fun getPredictionModelRepo(context: Context): String {

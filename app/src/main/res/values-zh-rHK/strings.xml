@@ -171,6 +171,7 @@
     <string name="s_wenjianguoda_chaoguo_mb_buxian_d5be8">檔案過大（超過 %1$s MB），不像是碼錶</string>
     <string name="s_daorushibai_yinqingjujuelezheg_d34a6">匯入失敗：引擎拒絕了這個檔案</string>
     <string name="s_cibunenghanzhibiaofuhuohuanxing">詞不能含製表符或換行</string>
+    <string name="s_ci_zhishao_lianggezi">詞至少要 2 個字</string>
     <string name="s_bianmabunenghanzhibiaofuhuohua_4b44f">編碼不能含製表符或換行</string>
     <string name="s_pinlvyaotianzhengzhengshu_liuk_64c40">頻率要填正整數（留空即 1）</string>
     <string name="s_xierushibai_yinqingmeiyoujiesh_be409">寫入失敗：引擎沒有接受這條詞條</string>

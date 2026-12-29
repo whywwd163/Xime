@@ -253,6 +253,39 @@ class UserDictIoManagerTest {
     }
 
     @Test
+    fun `checkEntryInput rejects single character word`() {
+        // 自造词至少 2 个字；增补平面字符按码点计也只能算 1 个字
+        assertTrue(
+            UserDictIoManager.checkEntryInput("工", "a", "") is UserDictIoManager.EntryInputCheck.Error
+        )
+        assertTrue(
+            UserDictIoManager.checkEntryInput("a", "a", "") is UserDictIoManager.EntryInputCheck.Error
+        )
+        assertTrue(
+            UserDictIoManager.checkEntryInput("𠀀", "a", "") is UserDictIoManager.EntryInputCheck.Error
+        )
+    }
+
+    @Test
+    fun `checkEntryInput accepts two character word`() {
+        val check = UserDictIoManager.checkEntryInput("ab", "a", "")
+        assertTrue(check is UserDictIoManager.EntryInputCheck.Ok)
+    }
+
+    @Test
+    fun `singleCharDeleteTable keeps only single code point entries`() {
+        val entries = listOf(
+            DictEntry("工", "a", 1),
+            DictEntry("左工", "aa", 1),
+            DictEntry("𠀀", "a", 1),
+        )
+        assertEquals(
+            "工\ta\t-1\n𠀀\ta\t-1\n",
+            UserDictIoManager.singleCharDeleteTable(entries)
+        )
+    }
+
+    @Test
     fun `checkEntryInput rejects non positive or non numeric frequency`() {
         assertTrue(
             UserDictIoManager.checkEntryInput("劝学", "clip", "0") is UserDictIoManager.EntryInputCheck.Error
