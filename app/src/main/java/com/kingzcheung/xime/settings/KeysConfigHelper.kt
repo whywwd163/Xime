@@ -416,6 +416,7 @@ private fun parseKeyAction(
         var value = ""
         var display = "key"
         var bubble = true
+        var fontScale = 1f
         for ((k, v) in node.entries) {
             val key = (k as? com.charleskorn.kaml.YamlScalar)?.content ?: continue
             when (key) {
@@ -445,6 +446,8 @@ private fun parseKeyAction(
                 "bubble" -> bubble = (v as? YamlScalar)?.content?.toBooleanStrictOrNull() ?: true
                 // 图标名：`icon: mic` 与历史写法 `label: "@mic"` 等价
                 "icon" -> (v as? YamlScalar)?.content?.takeIf { it.isNotBlank() }?.let { iconName = it.removePrefix("@") }
+                "font_scale" -> (v as? YamlScalar)?.content?.toFloatOrNull()
+                    ?.takeIf { it > 0f && it.isFinite() }?.let { fontScale = it }
                 else -> Log.w("KeysConfigHelper", "手势配置含未知字段 \"$key\"（多为拼写错误），已忽略")
             }
         }
@@ -465,6 +468,7 @@ private fun parseKeyAction(
             display = DisplayMode.fromValue(display),
             bubble = bubble,
             explicitAction = explicitAction,
+            fontScale = fontScale,
         )
     }
     return KeyAction(action = null)
@@ -2767,6 +2771,12 @@ object KeysConfigHelper {
     fun getSwipeUpAction(key: String, isAsciiMode: Boolean = false): GestureAction? {
         val configMap = if (isAsciiMode) _keyGestureConfigEn.value else _keyGestureConfig.value
         return configMap[key.lowercase()]?.swipeUp?.action
+    }
+
+    /** 上滑提示字号倍率（`swipe_up.font_scale`，缺省 1）。 */
+    fun getSwipeUpFontScale(key: String, isAsciiMode: Boolean = false): Float {
+        val configMap = if (isAsciiMode) _keyGestureConfigEn.value else _keyGestureConfig.value
+        return configMap[key.lowercase()]?.swipeUp?.fontScale?.takeIf { it > 0f } ?: 1f
     }
 
     /** 获取上滑显示文本（优先 label，fallback value；仅未配置 swipe_up 时用旧默认表） */

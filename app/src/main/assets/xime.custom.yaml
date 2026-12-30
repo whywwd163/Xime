@@ -8,8 +8,8 @@
 # 建议 Xime >= 3.7.0（按键级配色 background / text_color 从 3.7.0 起支持）。
 #
 # 覆盖内容：
-#   · 中文 26 键 qwerty      —— 排布、上滑提示、长按、底行 7 键及宽度
-#   · 英文 26 键 qwerty_en   —— 排布、上滑提示、长按、底行 7 键及宽度
+#   · 中文 26 键 qwerty      —— 排布（第三行字母错位）、上滑提示（J/M 符号放大）、长按、底行 7 键及宽度
+#   · 英文 26 键 qwerty_en   —— 排布（第三行字母错位）、上滑提示（J/M 符号放大）、长按、底行 7 键及宽度
 #   · 数字面板 number        —— 三列布局（运算符柱 / 数字区 / 功能列）
 #   · 亮色/暗色主题 baidu_classic / baidu_classic_dark
 # 不覆盖：顶部工具栏、候选栏内部样式、滑动输入、键盘高度等（Xime 配置层不可控）。
@@ -148,7 +148,7 @@ keyboard:
       o: { tap: "o", swipe_up: "9", long_press: { display: "bubble", values: ["o", "O"] } }
       p: { tap: "p", swipe_up: "0", long_press: { display: "bubble", values: ["p", "P"] } }
 
-      # ── 第二行：上滑 ~ @ # $ % & * ( ) ──
+      # ── 第二行：上滑 ~ @ # $ % & * ( )（J 的 * 字形偏小，单独放大）──
       # "@" 开头的字符串会被 Xime 当成图标名，所以 @ 必须写成 { label, value } 对象
       a: { tap: "a", swipe_up: "~", long_press: { display: "bubble", values: ["a", "A"] } }
       s: { tap: "s", swipe_up: { label: "@", value: "@" }, long_press: { display: "bubble", values: ["s", "S"] } }
@@ -156,7 +156,8 @@ keyboard:
       f: { tap: "f", swipe_up: "$", long_press: { display: "bubble", values: ["f", "F"] } }
       g: { tap: "g", swipe_up: "%", long_press: { display: "bubble", values: ["g", "G"] } }
       h: { tap: "h", swipe_up: "&", long_press: { display: "bubble", values: ["h", "H"] } }
-      j: { tap: "j", swipe_up: "*", long_press: { display: "bubble", values: ["j", "J"] } }
+      # J 上滑星号字形偏小，单独放大
+      j: { tap: "j", swipe_up: { label: "*", value: "*", font_scale: 1.6 }, long_press: { display: "bubble", values: ["j", "J"] } }
       k: { tap: "k", swipe_up: "(", long_press: { display: "bubble", values: ["k", "K"] } }
       l: { tap: "l", swipe_up: ")", long_press: { display: "bubble", values: ["l", "L"] } }
 
@@ -167,9 +168,14 @@ keyboard:
       v: { tap: "v", swipe_up: "_", long_press: { display: "bubble", values: ["v", "V"] } }
       b: { tap: "b", swipe_up: ":", long_press: { display: "bubble", values: ["b", "B"] } }
       n: { tap: "n", swipe_up: ";", long_press: { display: "bubble", values: ["n", "N"] } }
-      m: { tap: "m", swipe_up: "、", long_press: { display: "bubble", values: ["m", "M"] } }
+      # M 上滑顿号字形偏小，单独放大（与 J 的 * 一样）
+      m: { tap: "m", swipe_up: { label: "、", value: "、", font_scale: 1.6 }, long_press: { display: "bubble", values: ["m", "M"] } }
 
-      # shift / delete 不写：沿用内置的 1.4 宽度与完整手势（大写状态机、长按连删、上滑清空等）
+      # 第三行错位排列：shift=1.0、delete=2.0，与 7 个字母合计权重 10，
+      # Z/X/C/V/B/N/M 恰好居中于上一行键缝（Z 在 A/S 之间，X 在 S/D 之间…）。
+      # 只写 width 时按合并规则保留内置手势（大写状态机、长按连删、上滑清空等）。
+      shift: { width: 1.0 }
+      delete: { width: 2.0 }
 
       # ── 第四行（底行）──
       # 123：点按直接进数字面板；长按弹「数字 / 常用符号」
@@ -218,11 +224,11 @@ keyboard:
         background: special
         tap: { label: "符", action: command, value: symbol, bubble: false }
 
-      # 回车：强调色蓝底 + 回车箭头；宽度 1.5
+      # 回车：强调色蓝底 + 大号回车图标；宽度 1.5
       enter:
         width: 1.5
         background: accent
-        tap: { action: enter, label: "↵" }
+        tap: { action: enter, icon: keyboard_return }
 
   # ==========================================================================
   # 英文 26 键（qwerty_en）
@@ -251,14 +257,15 @@ keyboard:
       o: { tap: "o", swipe_up: "9", long_press: { display: "bubble", values: ["o", "O"] } }
       p: { tap: "p", swipe_up: "0", long_press: { display: "bubble", values: ["p", "P"] } }
 
-      # ── 第二行：上滑 ! @ # $ % & * ( ) ──
+      # ── 第二行：上滑 ! @ # $ % & * ( )（J 的 * 字形偏小，单独放大）──
       a: { tap: "a", swipe_up: "!", long_press: { display: "bubble", values: ["a", "A"] } }
       s: { tap: "s", swipe_up: { label: "@", value: "@" }, long_press: { display: "bubble", values: ["s", "S"] } }
       d: { tap: "d", swipe_up: "#", long_press: { display: "bubble", values: ["d", "D"] } }
       f: { tap: "f", swipe_up: "$", long_press: { display: "bubble", values: ["f", "F"] } }
       g: { tap: "g", swipe_up: "%", long_press: { display: "bubble", values: ["g", "G"] } }
       h: { tap: "h", swipe_up: "&", long_press: { display: "bubble", values: ["h", "H"] } }
-      j: { tap: "j", swipe_up: "*", long_press: { display: "bubble", values: ["j", "J"] } }
+      # J 上滑星号字形偏小，单独放大
+      j: { tap: "j", swipe_up: { label: "*", value: "*", font_scale: 1.6 }, long_press: { display: "bubble", values: ["j", "J"] } }
       k: { tap: "k", swipe_up: "(", long_press: { display: "bubble", values: ["k", "K"] } }
       l: { tap: "l", swipe_up: ")", long_press: { display: "bubble", values: ["l", "L"] } }
 
@@ -269,9 +276,12 @@ keyboard:
       v: { tap: "v", swipe_up: "_", long_press: { display: "bubble", values: ["v", "V"] } }
       b: { tap: "b", swipe_up: ":", long_press: { display: "bubble", values: ["b", "B"] } }
       n: { tap: "n", swipe_up: ";", long_press: { display: "bubble", values: ["n", "N"] } }
-      m: { tap: "m", swipe_up: "?", long_press: { display: "bubble", values: ["m", "M"] } }
+      m: { tap: "m", swipe_up: { label: "?", value: "?", font_scale: 1.6 }, long_press: { display: "bubble", values: ["m", "M"] } }
 
-      # shift / delete 不写：沿用内置 1.4 宽度与完整手势
+      # 第三行错位排列：shift=1.0、delete=2.0，与 7 个字母合计权重 10，
+      # Z/X/C/V/B/N/M 恰好居中于上一行键缝（与中文 qwerty 一致）。
+      shift: { width: 1.0 }
+      delete: { width: 2.0 }
 
       # ── 第四行（底行）──
       mode_change:
@@ -320,7 +330,7 @@ keyboard:
       enter:
         width: 1.5
         background: accent
-        tap: { action: enter, label: "↵" }
+        tap: { action: enter, icon: keyboard_return }
 
   # ==========================================================================
   # 数字面板（number）—— 三列固定比例 0.8 : 3.4 : 0.8（Xime 内置，不受 key.width 影响）
@@ -352,8 +362,8 @@ keyboard:
       # 面板值键默认是浅色键；截图里 @ 和 . 是深色功能键
       "@": { background: special }
       ".": { background: special }
-      # 回车：保持功能键灰色（不设 background: accent），用回车箭头替代默认「确定」
-      enter: { tap: { action: send_rime, value: enter, label: "↵" } }
+      # 回车：保持功能键灰色（不设 background: accent），用大号回车图标替代默认「确定」
+      enter: { tap: { action: send_rime, value: enter, icon: keyboard_return } }
 
   # 常用符号面板（common_symbols）与内置全量符号页（Symbol）均沿用内置排布与行为：
   # 底行「符」键打开全量符号页；常用符号面板可通过 123 键长按「常用符号」进入。

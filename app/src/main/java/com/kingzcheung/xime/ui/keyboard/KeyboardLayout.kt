@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.automirrored.filled.KeyboardTab
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Mic
@@ -1109,6 +1110,7 @@ private fun panelKeyIcon(name: String): Painter? = when (name) {
     "emoji", "mood", "emoji_emotions" -> rememberVectorPainter(Icons.Filled.EmojiEmotions)
     "mic", "voice" -> rememberVectorPainter(Icons.Filled.Mic)
     "symbol", "symbols", "keyboard" -> rememberVectorPainter(Icons.TwoTone.KeyboardAlt)
+    "enter", "return", "keyboard_return" -> rememberVectorPainter(Icons.AutoMirrored.Filled.KeyboardReturn)
     else -> null
 }
 
@@ -1297,8 +1299,11 @@ private fun EnterCell(env: QwertyRowEnv, modifier: Modifier) {
     val enterLongPressConfig = enterBinding?.longPress
     val enterLongPressItems = enterLongPressConfig?.let { KeysConfigHelper.longPressDisplayItems(it) }?.ifEmpty { null }
     val enterLongPressMap = enterLongPressConfig?.let { KeysConfigHelper.longPressActionMap(it) }
+    val enterIcon = enterAction.icon.takeIf { it.isNotEmpty() }?.let { panelKeyIcon(it) }
     SwipeableKeyButton(
         text = enterAction.label.ifEmpty { env.enterKeyText },
+        icon = enterIcon,
+        iconSize = 28.dp,
         onClick = { invokeKeyAction(enterAction, env.onKeyPress, env.onCommitText, env.onGestureAction) },
         backgroundColor = env.specialKeyBackgroundColor,
         textColor = env.specialKeyTextColor,
@@ -1891,6 +1896,8 @@ fun KeyboardRowWithConfig(
             val keyBackground = keyStyle.background ?: config.keyBackgroundColor
             val keyText = keyStyle.textColor ?: config.keyTextColor
             val keyRadius = keyStyle.cornerRadius ?: LocalKeyCornerRadius.current
+            // 键级上滑提示字号倍率（如 `*`、`、` 字形偏小需单独放大），实际字号在按键组件内按设备档封顶
+            val swipeFontScale = KeysConfigHelper.getSwipeUpFontScale(key, isAsciiMode)
 
             CompositionLocalProvider(LocalKeyCornerRadius provides keyRadius) {
                 if (compactButton) {
@@ -1918,6 +1925,7 @@ fun KeyboardRowWithConfig(
                         fontSize = config.fontSize,
                         labelScale = labelScale,
                         swipeFontSize = config.swipeFontSize,
+                        swipeFontScale = swipeFontScale,
                         shadowEnabled = config.shadowEnabled,
                         shadowElevation = config.shadowElevation,
                         shadowShapeRadius = keyStyle.cornerRadius ?: config.shadowShapeRadius,
@@ -1948,6 +1956,7 @@ fun KeyboardRowWithConfig(
                     fontSize = config.fontSize,
                     labelScale = labelScale,
                     swipeFontSize = config.swipeFontSize,
+                    swipeFontScale = swipeFontScale,
                     shadowEnabled = config.shadowEnabled,
                     shadowElevation = config.shadowElevation,
                     shadowShapeRadius = keyStyle.cornerRadius ?: config.shadowShapeRadius,

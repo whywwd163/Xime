@@ -13,6 +13,7 @@ import com.kingzcheung.xime.keyboard.GestureAction
  * @param bubble 运行时是否弹出该手势的内容气泡（与 display 无关，display 只管静态提示位置）
  * @param explicitAction 是否在 YAML 中显式写了 `action`。用于区分「显式 action: commit」
  *   （必须直接上屏、不经过引擎）与「槽位默认 commit」（字母区保持按键路由语义）。
+ * @param fontScale 键面提示字号倍率（默认 1）；用于像 `*`、`、` 这类字形偏小的符号单独放大。
  */
 class KeyAction(
     val action: GestureAction? = null,
@@ -22,6 +23,7 @@ class KeyAction(
     val display: DisplayMode = DisplayMode.BOTH,
     val bubble: Boolean = true,
     val explicitAction: Boolean = false,
+    val fontScale: Float = 1f,
 )
 
 /**
@@ -83,21 +85,20 @@ class KeyBinding(
     val sound: String? = null,
 )
 
-/** 只写了外观/声音字段（corner_radius / background / text_color / sound 等）的覆盖。 */
+/** 只写了布局/外观/声音字段（width / corner_radius / background / text_color / sound 等）的覆盖。 */
 internal fun KeyBinding.isStyleOnlyOverride(): Boolean =
     tap == null && doubleTap == null && longPress == null &&
         swipeUp == null && swipeDown == null && swipeLeft == null && swipeRight == null &&
-        width == null &&
-        (cornerRadius != null || background != null || backgroundDark != null ||
+        (width != null || cornerRadius != null || background != null || backgroundDark != null ||
             textColor != null || textColorDark != null || sound != null)
 
 /**
  * 合并按键配置：
- * - 只写外观/声音字段时，保留基础键的 tap/长按/滑动/宽度，仅覆盖外观与声音；
+ * - 只写布局/外观/声音字段时，保留基础键的 tap/长按/滑动，仅覆盖 width 与外观/声音；
  * - 写了任一行为字段时，沿用原有「键级整体替换」规则。
  *
- * 这样彩色键盘示例只写 background/corner_radius，或用户只写 sound，都不会把
- * 上滑数字、长按候选等弄丢。
+ * 这样彩色键盘示例只写 background/corner_radius，调整键宽只写 width，
+ * 或用户只写 sound，都不会把上滑数字、长按候选等弄丢。
  */
 internal fun mergeKeyBinding(base: KeyBinding?, override: KeyBinding): KeyBinding {
     if (base == null || !override.isStyleOnlyOverride()) return override
@@ -109,7 +110,7 @@ internal fun mergeKeyBinding(base: KeyBinding?, override: KeyBinding): KeyBindin
         swipeDown = base.swipeDown,
         swipeLeft = base.swipeLeft,
         swipeRight = base.swipeRight,
-        width = base.width,
+        width = override.width ?: base.width,
         cornerRadius = override.cornerRadius ?: base.cornerRadius,
         background = override.background ?: base.background,
         backgroundDark = override.backgroundDark ?: base.backgroundDark,

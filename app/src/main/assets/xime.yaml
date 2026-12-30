@@ -475,8 +475,10 @@ color_schemes:
 #       shift_caps        - 双击 Shift 语义（锁定大写）
 #       emoji / symbol    - 打开表情 / 符号面板
 #     value:  上屏时的输出文本（不指定则用 label）
+#     icon:   内置图标名（如 keyboard_return / mic；也可写 label: "@keyboard_return"）
+#     font_scale: 该手势键面提示字号倍率（默认 1；如 swipe_up 放大 `*`、`、`）
 #   - 键级可选 width：列宽比例（数字）。字母键默认等宽（1），功能键有内置默认；
-#     设置后仅改变该键宽度占比，不显示为文字。
+#     设置后仅改变该键宽度占比，不显示为文字；只写 width（或仅外观字段）时保留内置手势。
 #   - 键级可选 sound：按下该键时的音效。取值：内置名 standard / delete / space / enter、
 #     none（静音）、或相对 rime/ 的文件路径（如 sounds/click.ogg，推荐 OGG/WAV，放 rime/sounds/）。
 #     不写时沿用旧兜底（delete/enter/space 各自内置音，其余 standard）。

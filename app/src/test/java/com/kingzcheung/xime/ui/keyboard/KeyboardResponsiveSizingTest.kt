@@ -26,4 +26,16 @@ class KeyboardResponsiveSizingTest {
         assertEquals(1f, adaptiveKeyContentScale(keyHeightDp = 20f), tolerance)
         assertEquals(1.5f, adaptiveKeyContentScale(keyHeightDp = 120f), tolerance)
     }
+
+    @Test
+    fun swipeHintFontScaleGrowsButNeverExceedsMainFont() {
+        // 竖屏手机：基础 11sp × 1.6 = 17.6sp，未超过主字符 18sp
+        assertEquals(17.6f, effectiveSwipeHintFontSize(11f, 1f, 1f, 1.6f, 18f), tolerance)
+        // 横屏紧凑键：主字符 12sp，放大后封顶 12sp
+        assertEquals(12f, effectiveSwipeHintFontSize(11f, 1f, 1f, 1.6f, 12f), tolerance)
+        // 平板大键：基础 25.245sp，放大后封顶主字符 27sp
+        assertEquals(27f, effectiveSwipeHintFontSize(11f, 1.7f, 1.35f, 1.6f, 27f), tolerance)
+        // 未配置倍率时保持原自适应行为
+        assertEquals(11f, effectiveSwipeHintFontSize(11f, 1f, 1f, 1f, 18f), tolerance)
+    }
 }

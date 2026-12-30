@@ -111,6 +111,20 @@ internal fun adaptiveBubbleScale(contentScale: Float): Float =
 internal fun adaptiveHintOffsetDp(contentScale: Float): Float =
     (14f + (contentScale - 1f) * 25f).coerceIn(14f, 24f)
 
+/** 上滑提示实际字号（sp）：套用设备档自适应缩放与键级倍率；放大时不超过同键主字符，避免横屏/大键面过大。 */
+internal fun effectiveSwipeHintFontSize(
+    baseSwipeFontSizeSp: Float,
+    hintScale: Float,
+    hintExtraScale: Float,
+    fontScale: Float,
+    mainFontSizeSp: Float,
+): Float {
+    val base = (baseSwipeFontSizeSp * hintScale * hintExtraScale)
+        .coerceAtLeast(MIN_SWIPE_FONT_SIZE_SP)
+    val scaled = base * fontScale.coerceAtLeast(0.1f)
+    return if (fontScale > 1f) scaled.coerceAtMost(maxOf(base, mainFontSizeSp)) else scaled
+}
+
 /**
  * 是否应由按键接管横向滑动、抑制父层光标手势。
  *
@@ -531,6 +545,10 @@ fun SwipeableKeyButton(
     isHighlighted: Boolean = false,
     layoutMode: ButtonLayout = ButtonLayout.STANDARD,
     icon: Painter? = null,
+    /** 图标尺寸（dp）；默认 20，回车等需要更醒目图形时可单独放大。 */
+    iconSize: Dp = 20.dp,
+    /** 键级上滑提示字号倍率（`swipe_up.font_scale`，默认 1）。 */
+    swipeFontScale: Float = 1f,
     /**
      * 按下键帽气泡文本；null = 不弹按压气泡（键配置 `tap.bubble: false`）。
      * 缺省跟随键面文本，与改动前行为一致。
@@ -943,8 +961,19 @@ fun SwipeableKeyButton(
         val hintScale = adaptiveHintScale(contentScale)
         val hintOffset = adaptiveHintOffsetDp(contentScale).dp
         val hintExtraScale = LocalHintExtraScale.current
-        val effectiveSwipeFontSize = (swipeFontSize.value * hintScale * hintExtraScale)
-            .coerceAtLeast(MIN_SWIPE_FONT_SIZE_SP).sp
+        val swipeHintCorner = LocalSwipeHintCorner.current
+        val mainFontSizeSp = if (layoutMode == ButtonLayout.COMPACT) {
+            (if (fontSize != androidx.compose.ui.unit.TextUnit.Unspecified) fontSize.value else if (text.length > 2) 13f else 16f) * contentScale * labelScale
+        } else {
+            (if (fontSize != androidx.compose.ui.unit.TextUnit.Unspecified) fontSize.value else if (text.length > 2) 14f else 18f) * contentScale * labelScale
+        }
+        val effectiveSwipeFontSize = effectiveSwipeHintFontSize(
+            baseSwipeFontSizeSp = swipeFontSize.value,
+            hintScale = hintScale,
+            hintExtraScale = hintExtraScale,
+            fontScale = swipeFontScale,
+            mainFontSizeSp = mainFontSizeSp,
+        ).sp
         // 平板大键（hintExtraScale > 1）时上标同步加深，对齐 Gboard 数字上标的醒目程度
         val hintAlpha = if (hintExtraScale > 1f) 0.72f else 0.5f
 
@@ -1034,13 +1063,14 @@ fun SwipeableKeyButton(
                         painter = icon,
                         contentDescription = text,
                         tint = textColor,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier
+                            .size(iconSize)
                     )
                 } else {
                     Text(
                         text = text,
                         color = textColor,
-                        fontSize = ((if (fontSize != androidx.compose.ui.unit.TextUnit.Unspecified) fontSize.value else if (text.length > 2) 14f else 18f) * contentScale * labelScale).sp,
+                        fontSize = mainFontSizeSp.sp,
                         // 平板大键（hintExtraScale > 1）单字母也用 Medium，避免大键面上 Normal 显细
                         fontWeight = if (text.length > 2 || hintExtraScale > 1f) FontWeight.Medium else FontWeight.Normal,
                         textAlign = TextAlign.Center,
@@ -1084,7 +1114,7 @@ fun SwipeableKeyButton(
             // 角标已表达该信息；swipeText 状态保持非空，上滑触发与气泡不受影响。
             // 键矮场景（LocalSwipeHintCorner，手机横屏）：提示画角标（上=右上角、下=底部），
             // 与 SwipeableKeyButtonLandscape 同款，避免 offset 提示被键盘顶部裁掉。
-            val swipeHintCorner = LocalSwipeHintCorner.current
+            // 键级放大提示（font_scale > 1）时贴顶居中，避免字号变大后被 offset 顶出键面裁切。
             if (!(swipeUpKeyLabel ?: swipeText).isNullOrEmpty() && (swipeUpKeyLabel ?: swipeText) != badgeText) {
                 val keyLabel = (swipeUpKeyLabel ?: swipeText)!!
                 // 含换行的多行键面提示（如双拼韵母助记 "ue\nve"）：完整按行渲染；
@@ -1102,14 +1132,19 @@ fun SwipeableKeyButton(
                     // 角标模式压掉默认行框：标签字体 metrics 的 ascent 大，不压行高字形会
                     // 沉在行框下半部，视觉上贴不到键顶（与下方 badge 的 1.sp 同款）
                     lineHeight = if (swipeHintCorner && hintLineCount == 1) 1.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
-                    modifier = if (swipeHintCorner) Modifier
-                        .align(Alignment.TopEnd)
-                        // 平板大键上标离角更远（贴角顶点太局促），手机横屏维持紧凑 2/4dp
-                        .padding(
-                            top = if (hintExtraScale > 1f) 5.dp else 2.dp,
-                            end = if (hintExtraScale > 1f) 10.dp else 4.dp,
-                        )
-                    else Modifier.offset(y = -hintOffset),
+                    modifier = when {
+                        swipeHintCorner -> Modifier
+                            .align(Alignment.TopEnd)
+                            // 平板大键上标离角更远（贴角顶点太局促），手机横屏维持紧凑 2/4dp
+                            .padding(
+                                top = if (hintExtraScale > 1f) 5.dp else 2.dp,
+                                end = if (hintExtraScale > 1f) 10.dp else 4.dp,
+                            )
+                        swipeFontScale > 1f -> Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 1.dp)
+                        else -> Modifier.offset(y = -hintOffset)
+                    },
                     fontFamily = keyLabelFontFamily
                 )
             }
@@ -1836,6 +1871,8 @@ fun SwipeableKeyButtonLandscape(
     swipeDownText: String? = null,
     swipeUpKeyLabel: String? = null,
     swipeDownKeyLabel: String? = null,
+    /** 键级上滑提示字号倍率（`swipe_up.font_scale`，默认 1）。 */
+    swipeFontScale: Float = 1f,
     onSwipe: ((String) -> Unit)? = null,
     onSwipeDown: ((String) -> Unit)? = null,
     /** 左/右滑动作；配置任一后该键横向滑动即接管，自动放弃父层光标手势。 */
@@ -2211,8 +2248,13 @@ fun SwipeableKeyButtonLandscape(
         val effectiveFontSize = (
             if (fontSize != androidx.compose.ui.unit.TextUnit.Unspecified) fontSize.value else 14f
         ) * contentScale * labelScale
-        val effectiveSwipeFontSize = (swipeFontSize.value * hintScale)
-            .coerceAtLeast(MIN_SWIPE_FONT_SIZE_SP)
+        val effectiveSwipeFontSize = effectiveSwipeHintFontSize(
+            baseSwipeFontSizeSp = swipeFontSize.value,
+            hintScale = hintScale,
+            hintExtraScale = 1f,
+            fontScale = swipeFontScale,
+            mainFontSizeSp = effectiveFontSize,
+        )
 
         Box(
             modifier = Modifier.fillMaxSize(),

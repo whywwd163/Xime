@@ -336,6 +336,38 @@ class KeyboardGestureConfigTest {
         assertNull(parse("""enter: { tap: "enter" }""")["enter"]!!.width)
     }
 
+    @Test
+    fun `swipe_up 支持 font_scale 且非法值回退默认`() {
+        val scaled = parse("""j: { swipe_up: { label: "*", value: "*", font_scale: 1.6 } }""")["j"]!!
+        assertEquals(1.6f, scaled.swipeUp!!.fontScale, 0.001f)
+        val invalid = parse("""j: { swipe_up: { value: "*", font_scale: big } }""")["j"]!!
+        assertEquals(1f, invalid.swipeUp!!.fontScale, 0.001f)
+        val nonPositive = parse("""j: { swipe_up: { value: "*", font_scale: 0 } }""")["j"]!!
+        assertEquals(1f, nonPositive.swipeUp!!.fontScale, 0.001f)
+    }
+
+    @Test
+    fun `只写 width 覆盖时保留默认手势`() {
+        val default = """
+            keyboard:
+              qwerty:
+                keys:
+                  delete: { width: 1.4, tap: { action: delete }, long_press: { values: [{ action: delete, label: "删除" }] }, swipe_up: { action: clear_all, label: "上滑清空" } }
+        """.trimIndent()
+        val custom = """
+            keyboard:
+              qwerty:
+                keys:
+                  delete: { width: 2.0 }
+        """.trimIndent()
+        val (zh, _) = KeysConfigHelper.parseKeyboardGestureTexts(default, custom)!!
+        val delete = zh["delete"]!!
+        assertEquals(2.0f, delete.width!!, 0.001f)
+        assertEquals(GestureAction.DELETE, delete.tap!!.action)
+        assertEquals(GestureAction.DELETE, delete.longPress!!.values.first().action)
+        assertEquals(GestureAction.CLEAR_ALL, delete.swipeUp!!.action)
+    }
+
     // ── actions 预设 ──
 
     @Test
@@ -483,6 +515,13 @@ class KeyboardGestureConfigTest {
         )["enter"]!!
         assertEquals(KeyColor.Hex(0xFFFFE082L), kc.textColor)
         assertEquals(KeyColor.Token("accent"), kc.textColorDark)
+    }
+
+    @Test
+    fun `enter 支持 icon 图标名`() {
+        val enter = parse("""enter: { tap: { action: enter, icon: keyboard_return } }""")["enter"]!!
+        assertEquals("keyboard_return", enter.tap!!.icon)
+        assertEquals("", enter.tap!!.label)
     }
 
     @Test
