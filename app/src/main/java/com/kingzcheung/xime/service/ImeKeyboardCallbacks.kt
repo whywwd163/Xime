@@ -154,10 +154,14 @@ internal fun rememberImeKeyboardCallbacks(
                         // 联想候选上屏前先置抑制标志——commitText 触发的下一轮自动推理
                         // 被跳过并清空联想候选（只推理一次）。
                         // 连续联想模式：不抑制，commitText 自动推理新联想（一直上屏一直推理）。
+                        // 先退出当前联想（避免旧候选在新一轮返回前残留）
+                        val appendText = cs.associationCommitText(text)
+                        service.clearAssociationCandidates()
                         if (!service.uiState.value.isAsciiMode && SettingsPreferences.isSingleAssociationMode(service)) {
                             service.predictionManager.suppressNextPredictionOnce()
                         }
-                        service.commitText(text)
+                        // 本地联想候选是完整词：只追加当前上文之后的缺失部分
+                        service.commitAssociationText(appendText)
                         service.updateUI()
                     }
                 }
@@ -166,8 +170,8 @@ internal fun rememberImeKeyboardCallbacks(
                 // 清空英文联想候选，并结束英文输入态：pendingEnglish 清空后，
                 // 后续刷新不再触发联想异步回填（否则"清了又冒出来"，见
                 // ImeSessionController/updateUIWithResult 的在途回填校验）。
+                service.clearAssociationCandidates()
                 service.candidateState.value = service.candidateState.value.copy(
-                    associationCandidates = emptyList(),
                     pendingEnglishText = ""
                 )
             },

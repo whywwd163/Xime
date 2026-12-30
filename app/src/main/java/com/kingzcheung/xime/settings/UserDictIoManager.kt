@@ -116,6 +116,7 @@ object UserDictIoManager {
             temp.writeText(text, Charsets.UTF_8)
             val count = RimeEngine.getInstance().importUserDict(dictName, temp.absolutePath)
             if (count < 0) throw IOException(tr(R.string.s_daorushibai_yinqingjujuelezheg_d34a6))
+            com.kingzcheung.xime.association.LocalAssociationEngine.invalidate()
             count
         } finally {
             temp.delete()
@@ -228,6 +229,7 @@ object UserDictIoManager {
                 temp.delete()
             }
             if (count <= 0) return -1
+            com.kingzcheung.xime.association.LocalAssociationEngine.invalidate()
             total += count
         }
         return total
@@ -245,6 +247,7 @@ object UserDictIoManager {
                 temp.writeText(text, Charsets.UTF_8)
                 val count = RimeEngine.getInstance().importUserDict(dictName, temp.absolutePath)
                 if (count <= 0) throw IOException(tr(R.string.s_xierushibai_yinqingmeiyoujiesh_be409))
+                com.kingzcheung.xime.association.LocalAssociationEngine.invalidate()
                 count
             } finally {
                 temp.delete()

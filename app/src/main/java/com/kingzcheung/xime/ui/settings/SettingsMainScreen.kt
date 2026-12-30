@@ -329,7 +329,7 @@ fun SettingsMainContent(
                     SettingsItem(
                         icon = Icons.TwoTone.AutoAwesome,
                         title = tr(R.string.s_zhinenglianxiang),
-                        subtitle = tr(R.string.s_jiyu_ai_moxingdezhinenglianxia_5cce9),
+                        subtitle = tr(R.string.s_lianxiang_rukou_shuoming),
                         onClick = onNavigateToSmartPrediction,
                         showArrow = true
                     )

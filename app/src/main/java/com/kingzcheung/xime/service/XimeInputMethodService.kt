@@ -484,12 +484,20 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     internal val predictionManager = PredictionManager(
         context = this,
         serviceScope = serviceScope,
-        onPredictionResult = { candidates ->
+        onPredictionResult = { candidates, prefix ->
             candidateState.value = candidateState.value.copy(
-                associationCandidates = candidates
+                associationCandidates = candidates,
+                associationPrefix = prefix
             )
         },
+        schemaIdProvider = { uiState.value.currentSchemaId },
     )
+
+    /** 退出当前联想：清空联想候选并作废在途预测（一次性联想遇到非选词动作即退出）。 */
+    internal fun clearAssociationCandidates() {
+        predictionManager.invalidatePendingPredictions()
+        candidateState.value = candidateState.value.withoutAssociation()
+    }
     
     internal val voiceRecognitionHandler = VoiceRecognitionHandler(
         context = this,
@@ -652,6 +660,16 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     }
                 }
                 SettingsPreferences.KEY_SMART_PREDICTION_ENABLED -> onPredictionSettingChanged()
+                SettingsPreferences.KEY_LOCAL_ASSOCIATION_ENABLED -> {
+                    if (SettingsPreferences.isLocalAssociationEnabled(this@XimeInputMethodService)) {
+                        serviceScope.launch(Dispatchers.IO) {
+                            predictionManager.preloadLocalAssociation()
+                        }
+                    } else {
+                        com.kingzcheung.xime.association.LocalAssociationEngine.invalidate()
+                        clearAssociationCandidates()
+                    }
+                }
                 SettingsPreferences.KEY_CLIPBOARD_SYNC_ENABLED -> updateClipboardSync()
                 SettingsPreferences.KEY_CLIPBOARD_SYNC_PLUGIN_ID -> {
                     stopClipboardSync()
@@ -936,6 +954,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     }
                     updateUI()
                     Log.d(TAG, "initRimeEngine: Rime engine initialized successfully")
+                }
+
+                // 引擎与当前方案就绪后预加载本地联想索引（不依赖模型/插件）
+                if (SettingsPreferences.isLocalAssociationEnabled(this@XimeInputMethodService)) {
+                    predictionManager.preloadLocalAssociation()
                 }
             } catch (e: Exception) {
                 FileLogger.e(TAG, "initRimeEngine: Failed to initialize Rime engine", e)
@@ -3402,8 +3425,13 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         commitTextAndPredict(text, isPaste = true)
     }
 
-    private fun commitTextAndPredict(text: String, isPaste: Boolean) {
-        commitTextSilently(text, isPaste)
+    /** 上屏联想候选的缺失部分：只补全已显示的完整词，不把缺失后缀当作新造词记入用户词库。 */
+    internal fun commitAssociationText(text: String) {
+        commitTextAndPredict(text, isPaste = false, recordAsUserInput = false)
+    }
+
+    private fun commitTextAndPredict(text: String, isPaste: Boolean, recordAsUserInput: Boolean = true) {
+        commitTextSilently(text, isPaste, recordAsUserInput)
         // 空串上屏不改变上下文，跳过本轮推理。空格/标点/数字仍要进入：预测入口会判定
         // 上下文无效并清空候选栏（见 PredictionManager.isValidPredictionContext）。
         if (isChineseMode && text.isNotEmpty()) {
@@ -3472,7 +3500,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      * [isPaste] 标记粘贴性质上屏，透传到 text_committed payload（见 commitPastedText）。
      * 需在主线程调用。
      */
-    internal fun commitTextSilently(text: String, isPaste: Boolean = false) {
+    internal fun commitTextSilently(text: String, isPaste: Boolean = false, recordAsUserInput: Boolean = true) {
         // 会话日志：上屏文本（用于把按键序列与其最终结果对齐）
         KeyTapLogger.recordCommit(text, isPaste)
         if (uiState.value.quickSendFormFocused) {
@@ -3512,7 +3540,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
         if (isChineseMode) {
             predictionManager.appendCommittedText(text)
-            predictionManager.recordInput(text)
+            if (recordAsUserInput) predictionManager.recordInput(text)
         }
     }
 

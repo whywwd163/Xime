@@ -113,6 +113,9 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                     }
                     android.widget.Toast.makeText(service, message, android.widget.Toast.LENGTH_SHORT).show()
                 }
+                service.serviceScope.launch(Dispatchers.IO) {
+                    service.predictionManager.preloadLocalAssociation()
+                }
             } catch (e: Exception) {
                 FileLogger.e(XimeInputMethodService.TAG, "Failed to reload config", e)
             }
@@ -284,6 +287,9 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
             }
             service.uiState.value = service.uiState.value.copy(isAsciiMode = ascii)
             service.sessionController.updateSchemaName()
+            service.serviceScope.launch(Dispatchers.IO) {
+                service.predictionManager.preloadLocalAssociation()
+            }
             service.updateUI()
             // 确保键盘布局与方案匹配（如 T9 九键不应被 switchMain 重置为全键盘）
             service.keyboardViewModel.dispatch(

@@ -90,6 +90,9 @@ fun SmartPredictionSettingsContent(
     val savedModelId = remember {
         SettingsPreferences.getPredictionSelectedModel(context)
     }
+    var localEnabled by remember {
+        mutableStateOf(SettingsPreferences.isLocalAssociationEnabled(context))
+    }
     var selectedModelId by remember {
         mutableStateOf(
             if (savedModelId.isNotEmpty() && predictionModels.any { it.id == savedModelId })
@@ -135,6 +138,43 @@ fun SmartPredictionSettingsContent(
         ) {
             item {
                 SettingsSection(title = tr(R.string.s_gongnengkaiguan), content = {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr(R.string.s_bendicikulianxiang),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = tr(R.string.s_bendicikulianxiang_shuoming),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = settingsSecondaryColor()
+                            )
+                        }
+                        Switch(
+                            checked = localEnabled,
+                            onCheckedChange = {
+                                localEnabled = it
+                                SettingsPreferences.setLocalAssociationEnabled(context, it)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 16.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -199,7 +239,7 @@ fun SmartPredictionSettingsContent(
                 })
             }
 
-            if (uiState.isEnabled) {
+            if (uiState.isEnabled || localEnabled) {
                 item {
                     var spaceCommitEnabled by remember {
                         mutableStateOf(SettingsPreferences.isSpaceCommitAssociationEnabled(context))
@@ -223,13 +263,29 @@ fun SmartPredictionSettingsContent(
                             thickness = 0.5.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                        ) {
+                            Text(
+                                text = tr(R.string.s_lianxulianxiang),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = tr(R.string.s_lianxulianxiang_shuoming),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = settingsSecondaryColor()
+                            )
+                        }
                         AssociationModeRow(
-                            title = tr(R.string.s_lianxulianxiang),
-                            subtitle = tr(R.string.s_lianxiangcishangpinghoujixutui_d319f),
-                            isSelected = !singleMode,
+                            title = tr(R.string.s_dancilianxiang),
+                            subtitle = tr(R.string.s_lianxiangcishangpingyicihoutin_29aac),
+                            isSelected = singleMode,
                             onClick = {
-                                singleMode = false
-                                SettingsPreferences.setAssociationSingleMode(context, false)
+                                singleMode = true
+                                SettingsPreferences.setAssociationSingleMode(context, true)
                             }
                         )
                         HorizontalDivider(
@@ -238,12 +294,12 @@ fun SmartPredictionSettingsContent(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         )
                         AssociationModeRow(
-                            title = tr(R.string.s_dancilianxiang),
-                            subtitle = tr(R.string.s_lianxiangcishangpingyicihoutin_29aac),
-                            isSelected = singleMode,
+                            title = tr(R.string.s_chixulianxiang),
+                            subtitle = tr(R.string.s_lianxiangcishangpinghoujixutui_d319f),
+                            isSelected = !singleMode,
                             onClick = {
-                                singleMode = true
-                                SettingsPreferences.setAssociationSingleMode(context, true)
+                                singleMode = false
+                                SettingsPreferences.setAssociationSingleMode(context, false)
                             }
                         )
                     })

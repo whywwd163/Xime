@@ -4,7 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.kingzcheung.xime.association.AssociationManager
 import com.kingzcheung.xime.association.AssociationService
-import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.association.LocalAssociationEngine
+import com.kingzcheung.xime.association.LocalAssociationResult
 import com.kingzcheung.xime.plugin.ExtensionManager
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.util.FileLogger
@@ -16,7 +17,9 @@ import kotlinx.coroutines.withContext
 class PredictionManager(
     private val context: Context,
     private val serviceScope: CoroutineScope,
-    private val onPredictionResult: (List<String>) -> Unit,
+    /** 回调候选词与匹配上文前缀（仅本地联想扩展词非空，选中时只补前缀后的缺失部分）。 */
+    private val onPredictionResult: (List<String>, String) -> Unit,
+    private val schemaIdProvider: () -> String = { "" },
 ) {
     companion object {
         private const val TAG = "PredictionManager"
@@ -45,10 +48,13 @@ class PredictionManager(
      * 使所有在途的异步预测结果失效。否则长按退格删除时，旧的联想结果会迟到并反复
      * 回填 associationCandidates，候选栏在"显示联想词 ↔ 空"之间闪动（一闪一闪）。
      */
+    @Volatile
     private var requestEpoch = 0L
 
     fun invalidatePendingPredictions() {
         requestEpoch++
+        // 退出/重置联想后不应再残留一次性联想的抑制标志，避免吞掉下一次真实上屏后的联想
+        suppressNextPrediction = false
     }
 
     /**
@@ -111,12 +117,43 @@ class PredictionManager(
             }
         }
     }
+
+    /** 引擎就绪/方案切换后预加载本地词库索引（避免首次联想时读用户词库重建会话）。 */
+    suspend fun preloadLocalAssociation() {
+        if (!SettingsPreferences.isLocalAssociationEnabled(context)) return
+        val schemaId = schemaIdProvider()
+        if (schemaId.isBlank()) return
+        try {
+            LocalAssociationEngine.ensureLoaded(context, schemaId)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to preload local association for $schemaId", e)
+        }
+    }
+
+    private suspend fun predictByModel(contextText: String, limit: Int): List<String> {
+        if (!AssociationManager.isInitialized()) {
+            val initSuccess = withContext(Dispatchers.IO) {
+                AssociationManager.initialize(context)
+            }
+            if (!initSuccess) {
+                Log.e(TAG, "Failed to initialize AssociationManager")
+                return emptyList()
+            }
+        }
+        return AssociationManager.predict(contextText, limit).map { it.text }
+    }
+
+    private suspend fun predictByLocal(contextText: String, limit: Int): LocalAssociationResult {
+        val schemaId = schemaIdProvider()
+        if (schemaId.isBlank()) return LocalAssociationResult()
+        return LocalAssociationEngine.predictResult(context, schemaId, contextText, limit)
+    }
     
     fun getPrediction(contextText: String) {
-        // 单次联想：消费抑制标志——联想上屏引发的本轮推理不执行，回调空结果清空候选栏
+        // 一次性联想：消费抑制标志——联想上屏引发的本轮推理不执行，回调空结果清空候选栏
         if (suppressNextPrediction) {
             suppressNextPrediction = false
-            onPredictionResult(emptyList())
+            onPredictionResult(emptyList(), "")
             return
         }
 
@@ -124,46 +161,49 @@ class PredictionManager(
             // 上下文为空，或以空白/标点/表情/数字结尾（空按空格、刚上屏句号与数字）：不推理，
             // 作废在途结果并立刻清空候选栏——否则旧的联想词会残留到下一次输入。
             invalidatePendingPredictions()
-            onPredictionResult(emptyList())
+            onPredictionResult(emptyList(), "")
             return
         }
         
-        if (!SettingsPreferences.isSmartPredictionEnabled(context)) {
-            onPredictionResult(emptyList())
+        val localEnabled = SettingsPreferences.isLocalAssociationEnabled(context)
+        val smartEnabled = SettingsPreferences.isSmartPredictionEnabled(context)
+        if (!smartEnabled && !localEnabled) {
+            onPredictionResult(emptyList(), "")
             return
         }
         
         val epoch = requestEpoch
         serviceScope.launch {
             try {
-                if (!AssociationManager.isInitialized()) {
-                    val initSuccess = withContext(Dispatchers.IO) {
-                        AssociationManager.initialize(context)
-                    }
-                    if (!initSuccess) {
-                        Log.e(TAG, "Failed to initialize AssociationManager")
-                        withContext(Dispatchers.Main) {
-                            if (epoch == requestEpoch) {
-                                onPredictionResult(emptyList())
-                            }
-                        }
-                        return@launch
-                    }
+                val smartCandidates = if (smartEnabled) {
+                    runCatching { predictByModel(contextText, MAX_ASSOCIATION_COUNT) }
+                        .onFailure { Log.e(TAG, "Smart prediction failed", it) }
+                        .getOrDefault(emptyList())
+                } else {
+                    emptyList()
                 }
-                
-                val candidates = AssociationManager.predict(contextText, MAX_ASSOCIATION_COUNT)
+                // 智能联想可用且出结果时优先；未启用/不可用/无结果时走本地词库联想。
+                val localResult = if (smartCandidates.isEmpty() && localEnabled) {
+                    runCatching { predictByLocal(contextText, MAX_ASSOCIATION_COUNT) }
+                        .onFailure { Log.e(TAG, "Local prediction failed", it) }
+                        .getOrDefault(LocalAssociationResult())
+                } else {
+                    LocalAssociationResult()
+                }
+                val candidates = if (smartCandidates.isNotEmpty()) smartCandidates else localResult.candidates
+                val prefix = if (smartCandidates.isNotEmpty()) "" else localResult.prefix
 
                 withContext(Dispatchers.Main) {
                     // 代际过期说明上下文已被退格/清空修改，丢弃过期结果避免候选栏闪动
                     if (epoch == requestEpoch) {
-                        onPredictionResult(candidates.map { it.text })
+                        onPredictionResult(candidates, prefix)
                     }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Prediction failed", e)
                 withContext(Dispatchers.Main) {
                     if (epoch == requestEpoch) {
-                        onPredictionResult(emptyList())
+                        onPredictionResult(emptyList(), "")
                     }
                 }
             }
@@ -171,6 +211,7 @@ class PredictionManager(
     }
     
     fun recordInput(text: String) {
+        LocalAssociationEngine.recordCommitted(text)
         if (SettingsPreferences.isSmartPredictionEnabled(context) && AssociationManager.isInitialized()) {
             AssociationManager.recordInput(text)
         }
@@ -194,15 +235,18 @@ class PredictionManager(
     suspend fun getChineseAssociations(text: String, limit: Int = MAX_ASSOCIATION_COUNT): List<String> {
         // 与自动推理同口径：空白/标点/数字结尾不预测（供插件等外部调用方复用）
         if (!isValidPredictionContext(text)) return emptyList()
-        return try {
-            if (!AssociationManager.isInitialized()) {
-                AssociationManager.initialize(context)
-            }
-            
-            val candidates = AssociationManager.predict(text, limit)
-            candidates.map { it.text }
+        val smartCandidates = try {
+            predictByModel(text, limit)
         } catch (e: Exception) {
             Log.e(TAG, "Chinese association failed", e)
+            emptyList()
+        }
+        if (smartCandidates.isNotEmpty()) return smartCandidates
+        if (!SettingsPreferences.isLocalAssociationEnabled(context)) return emptyList()
+        return try {
+            predictByLocal(text, limit).candidates
+        } catch (e: Exception) {
+            Log.e(TAG, "Local Chinese association failed", e)
             emptyList()
         }
     }

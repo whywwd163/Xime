@@ -42,6 +42,7 @@ object SettingsPreferences {
     private const val KEY_KEYBOARD_THEME = "keyboard_theme"
     
     const val KEY_SMART_PREDICTION_ENABLED = "smart_prediction_enabled"
+    const val KEY_LOCAL_ASSOCIATION_ENABLED = "local_association_enabled"
     private const val KEY_PREDICTION_MODEL_REPO = "prediction_model_repo"
     private const val KEY_PREDICTION_SELECTED_MODEL = "prediction_selected_model"
     private const val KEY_SPACE_COMMIT_ASSOCIATION = "space_commit_association"
@@ -472,6 +473,15 @@ object SettingsPreferences {
     
     fun setSmartPredictionEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SMART_PREDICTION_ENABLED, enabled).apply()
+    }
+
+    /** 本地词库联想：不依赖模型/插件，默认开启。 */
+    fun isLocalAssociationEnabled(context: Context): Boolean {
+        return getPrefs(context).getBoolean(KEY_LOCAL_ASSOCIATION_ENABLED, true)
+    }
+
+    fun setLocalAssociationEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_LOCAL_ASSOCIATION_ENABLED, enabled).apply()
     }
 
     fun isSingleCharUserDictCleaned(context: Context): Boolean =

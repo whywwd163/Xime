@@ -92,10 +92,27 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         return newCandidates to newActions
     }
 
+    /** 空格是否将上屏第一个联想候选（与按键分支判定保持一致）。 */
+    private fun isSpaceAssociationCommit(candState: CandidateState, isAsciiMode: Boolean): Boolean =
+        !isAsciiMode &&
+            candState.pendingEnglishText.isEmpty() &&
+            !candState.isComposing &&
+            SettingsPreferences.isSpaceCommitAssociationEnabled(service) &&
+            candState.associationCandidates.isNotEmpty()
+
     internal fun handleKeyPress(key: String, isShifted: Boolean) {
         // 空键无任何按键语义，且下游 Rime 路由按 key[0] 取码（key.lowercase()[0]），
         // 空串会越界崩溃（2026-09-14 真机实证：滑动手势 commit 值为空时触发）。
         if (key.isEmpty()) return
+        // 一次性联想：除“点选联想词”和“空格上屏联想词”外，任何按键都退出当前联想。
+        // 退格单独处理：首次退格只清联想、不删除已上屏文字（见 processDeleteKey 分支 3）。
+        val preState = service.uiState.value
+        val preCand = service.candidateState.value
+        val spaceSelectsAssociation = key == "space" &&
+            isSpaceAssociationCommit(preCand, preState.isAsciiMode)
+        if (key != "delete" && !spaceSelectsAssociation) {
+            service.clearAssociationCandidates()
+        }
         if (service.uiState.value.toolPanelInputFocused) {
             val candState = service.candidateState.value
             val hasComposing = candState.isComposing || candState.inputText.isNotEmpty()
@@ -470,20 +487,19 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                                 needsUIUpdate = true
                             }
                         }
-                    } else if (!state.isAsciiMode &&
-                        SettingsPreferences.isSpaceCommitAssociationEnabled(service) &&
-                        candState.associationCandidates.isNotEmpty()
-                    ) {
+                    } else if (isSpaceAssociationCommit(candState, state.isAsciiMode)) {
                         // 空格上屏联想候选（中文模式 + 开关开启 + 联想候选存在）：上屏第一个联想词。
                         // 仅中文联想——英文模式此分支不生效，空格保持上屏空格字符；
                         // 连续联想模式：commitText 会自动触发下一轮推理（一直上屏一直推理）；
                         // 单次联想模式：先置抑制标志，上屏引发的那轮推理被跳过并清空联想候选。
                         val association = candState.associationCandidates.first()
+                        val associationAppend = candState.associationCommitText(association)
                         withContext(Dispatchers.Main) {
+                            service.clearAssociationCandidates()
                             if (SettingsPreferences.isSingleAssociationMode(service)) {
                                 service.predictionManager.suppressNextPredictionOnce()
                             }
-                            service.commitText(association)
+                            service.commitAssociationText(associationAppend)
                         }
                     } else {
                         withContext(Dispatchers.Main) {
@@ -775,7 +791,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                                     val current = service.candidateState.value
                                     // 在途联想过期校验：pendingEnglish 已变/已清 → 丢弃迟到回填
                                     if (current.pendingEnglishText == pendingEnglish) {
-                                        service.candidateState.value = current.copy(associationCandidates = candidates)
+                                        service.candidateState.value = current.copy(
+                                            associationCandidates = candidates,
+                                            associationPrefix = ""
+                                        )
                                     }
                                 }
                             }
@@ -979,7 +998,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         service.serviceScope.launch {
                             val candidates = service.predictionManager.getEnglishAssociations(newPending, PredictionManager.MAX_ASSOCIATION_COUNT)
                             withContext(Dispatchers.Main) {
-                                service.candidateState.value = service.candidateState.value.copy(associationCandidates = candidates)
+                                service.candidateState.value = service.candidateState.value.copy(
+                                    associationCandidates = candidates,
+                                    associationPrefix = ""
+                                )
                             }
                         }
                     }
@@ -1048,12 +1070,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
             // 3. 联想词或剪贴板：仅清空候选栏，不回删已上屏字符
             candState.associationCandidates.isNotEmpty() || candState.isShowingRecentClipboard -> {
-                service.candidateState.value = service.candidateState.value.copy(
-                    candidates = emptyList(),
-                    candidateComments = emptyList(),
-                    associationCandidates = emptyList(),
-                    isShowingRecentClipboard = false
-                )
+                service.candidateState.value = service.candidateState.value
+                    .withoutAssociation()
+                    .copy(
+                        candidates = emptyList(),
+                        candidateComments = emptyList(),
+                        isShowingRecentClipboard = false
+                    )
                 // 候选展开页：联想/剪贴板候选清空后无内容，收起
                 service.maybeCollapseCandidatePage()
             }
@@ -1066,12 +1089,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     service.sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
                 }
 
-                service.candidateState.value = service.candidateState.value.copy(
-                    candidates = emptyList(),
-                    candidateComments = emptyList(),
-                    associationCandidates = emptyList(),
-                    isShowingRecentClipboard = false
-                )
+                service.candidateState.value = service.candidateState.value
+                    .withoutAssociation()
+                    .copy(
+                        candidates = emptyList(),
+                        candidateComments = emptyList(),
+                        isShowingRecentClipboard = false
+                    )
                 // 候选展开页：无候选无编码，收起
                 service.maybeCollapseCandidatePage()
             }
@@ -1090,6 +1114,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     suspend fun selectCandidateAsync(index: Int, expandedCandidate: RimeCandidate? = null) {
+        // 普通候选选择退出旧联想（同时覆盖空格选首候选等未经过 selectCandidate 的路径）
+        withContext(Dispatchers.Main) { service.clearAssociationCandidates() }
         // 展开页点选（expandedCandidate 非空）：取词/注释以展开页显示的同一份
         // 全量列表为准（所见即所得）。index 是全量索引，不得用于索引引擎当前页的
         // candidates/candidateComments——部分选拼音（SELECTION 态）或候选超页时
@@ -1392,6 +1418,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
     internal fun selectCandidate(index: Int) {
         service.composeViewRef?.let { service.feedbackManager.performKeyPressEffect(view = it) }
+        // 选普通候选属于非“选联想词”动作：退出当前联想，随后本次上屏会按新上文重新联想
+        service.clearAssociationCandidates()
 
         // 计算器模式（仅在数字/常用符号键盘下生效，防止状态残留导致其他键盘候选词点击异常）
         val layoutState = service.keyboardViewModel.keyboardState.value
