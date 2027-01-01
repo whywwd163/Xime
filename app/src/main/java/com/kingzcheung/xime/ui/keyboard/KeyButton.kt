@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -39,6 +40,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,6 +49,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -123,6 +126,40 @@ internal fun effectiveSwipeHintFontSize(
         .coerceAtLeast(MIN_SWIPE_FONT_SIZE_SP)
     val scaled = base * fontScale.coerceAtLeast(0.1f)
     return if (fontScale > 1f) scaled.coerceAtMost(maxOf(base, mainFontSizeSp)) else scaled
+}
+
+/**
+ * 字形墨迹框居中偏移：把文本行框中心对齐到实际墨迹中心，修正全角标点（如 `、`）
+ * 在 em 框内天然偏左/偏下的问题。无有效墨迹（空路径）时返回零偏移。
+ */
+internal fun opticalCenterShift(
+    layoutWidth: Float,
+    layoutHeight: Float,
+    inkBounds: Rect,
+): Offset {
+    val inkWidth = inkBounds.right - inkBounds.left
+    val inkHeight = inkBounds.bottom - inkBounds.top
+    if (!layoutWidth.isFinite() || !layoutHeight.isFinite() || layoutWidth <= 0f || layoutHeight <= 0f ||
+        !inkWidth.isFinite() || !inkHeight.isFinite() || inkWidth <= 0f || inkHeight <= 0f
+    ) return Offset.Zero
+    return Offset(
+        x = layoutWidth / 2f - (inkBounds.left + inkBounds.right) / 2f,
+        y = layoutHeight / 2f - (inkBounds.top + inkBounds.bottom) / 2f,
+    )
+}
+
+private fun opticalShiftForLayout(layout: TextLayoutResult, text: String): Offset {
+    if (text.isEmpty()) return Offset.Zero
+    return try {
+        val bounds = layout.getPathForRange(0, text.length).getBounds()
+        opticalCenterShift(
+            layoutWidth = layout.size.width.toFloat(),
+            layoutHeight = layout.size.height.toFloat(),
+            inkBounds = bounds,
+        )
+    } catch (_: Exception) {
+        Offset.Zero
+    }
 }
 
 /**
@@ -587,6 +624,11 @@ fun SwipeableKeyButton(
     /** TalkBack 状态播报 */
     a11yState: String? = null,
     labelScale: Float = 1f,
+    /**
+     * QWERTY 分区布局：有上滑提示时提示占上 1/3（加粗、水平居中），主字符占下 2/3（居中）。
+     * 仅在 [SwipeableKeyButton] 标准布局下生效，避免影响 T9/笔画/面板等其它调用方。
+     */
+    splitHintLayout: Boolean = false,
 ) {
     var isPressed by remember { mutableStateOf(false) }
     var dragOffsetY by remember { mutableStateOf(0f) }
@@ -1057,6 +1099,10 @@ fun SwipeableKeyButton(
             // 两侧权重相等 → 主字符仍被顶到正中，提示则各自居中于左右空档。
             val hasHorizontalHint =
                 !swipeLeftKeyLabel.isNullOrEmpty() || !swipeRightKeyLabel.isNullOrEmpty()
+            val swipeUpHint = swipeUpKeyLabel ?: swipeText
+            // 上滑提示与角标文字相同（如九键/笔画上滑输入键面数字）时不再重复渲染提示，
+            // 角标已表达该信息；swipeText 状态保持非空，上滑触发与气泡不受影响。
+            val showSwipeUpHint = !swipeUpHint.isNullOrEmpty() && swipeUpHint != badgeText
             val mainContent: @Composable () -> Unit = {
                 if (icon != null) {
                     Icon(
@@ -1079,115 +1125,189 @@ fun SwipeableKeyButton(
                     )
                 }
             }
-            if (hasHorizontalHint) {
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        if (!swipeLeftKeyLabel.isNullOrEmpty()) {
-                            SwipeSideHint(
-                                text = swipeLeftKeyLabel,
-                                textColor = textColor,
-                                fontSize = effectiveSwipeFontSize,
-                                fontFamily = keyLabelFontFamily,
-                            )
-                        }
-                    }
-                    mainContent()
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        if (!swipeRightKeyLabel.isNullOrEmpty()) {
-                            SwipeSideHint(
-                                text = swipeRightKeyLabel,
-                                textColor = textColor,
-                                fontSize = effectiveSwipeFontSize,
-                                fontFamily = keyLabelFontFamily,
-                            )
-                        }
-                    }
-                }
-            } else {
-                mainContent()
-            }
-
-            // 上滑提示与角标文字相同（如九键/笔画上滑输入键面数字）时不再重复渲染提示，
-            // 角标已表达该信息；swipeText 状态保持非空，上滑触发与气泡不受影响。
-            // 键矮场景（LocalSwipeHintCorner，手机横屏）：提示画角标（上=右上角、下=底部），
-            // 与 SwipeableKeyButtonLandscape 同款，避免 offset 提示被键盘顶部裁掉。
-            // 键级放大提示（font_scale > 1）时贴顶居中，避免字号变大后被 offset 顶出键面裁切。
-            if (!(swipeUpKeyLabel ?: swipeText).isNullOrEmpty() && (swipeUpKeyLabel ?: swipeText) != badgeText) {
-                val keyLabel = (swipeUpKeyLabel ?: swipeText)!!
+            // QWERTY 分区：上 1/3 放加粗居中的上滑提示，下 2/3 放居中主字符。
+            // 含左右滑/下滑提示的键保留原布局，避免提示重叠。
+            val useSplitLayout = splitHintLayout && showSwipeUpHint && !swipeHintCorner &&
+                !hasHorizontalHint && swipeDownKeyLabel.isNullOrEmpty()
+            if (useSplitLayout) {
+                val keyLabel = swipeUpHint!!
                 // 含换行的多行键面提示（如双拼韵母助记 "ue\nve"）：完整按行渲染；
-                // 单行沿用 ≤4 字符截断，行为不变。角标模式的 1.sp 行高会把多行叠死，仅单行适用。
+                // 单行沿用 ≤4 字符截断。
                 val hintLineCount = keyLabel.count { it == '\n' } + 1
                 val displayText = if (hintLineCount > 1) keyLabel
                     else if (keyLabel.length <= 4) keyLabel else keyLabel.take(4)
-                Text(
-                    text = displayText,
-                    color = textColor.copy(alpha = if (hintExtraScale > 1f) hintAlpha else 0.6f),
-                    fontSize = effectiveSwipeFontSize,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    maxLines = hintLineCount,
-                    // 角标模式压掉默认行框：标签字体 metrics 的 ascent 大，不压行高字形会
-                    // 沉在行框下半部，视觉上贴不到键顶（与下方 badge 的 1.sp 同款）
-                    lineHeight = if (swipeHintCorner && hintLineCount == 1) 1.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
-                    modifier = when {
-                        swipeHintCorner -> Modifier
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SwipeHintGlyphText(
+                            text = displayText,
+                            color = textColor.copy(alpha = if (hintExtraScale > 1f) hintAlpha else 0.6f),
+                            fontSize = effectiveSwipeFontSize,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = hintLineCount,
+                            fontFamily = keyLabelFontFamily,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(2f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        mainContent()
+                    }
+                }
+            } else {
+                if (hasHorizontalHint) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            if (!swipeLeftKeyLabel.isNullOrEmpty()) {
+                                SwipeSideHint(
+                                    text = swipeLeftKeyLabel,
+                                    textColor = textColor,
+                                    fontSize = effectiveSwipeFontSize,
+                                    fontFamily = keyLabelFontFamily,
+                                )
+                            }
+                        }
+                        mainContent()
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            if (!swipeRightKeyLabel.isNullOrEmpty()) {
+                                SwipeSideHint(
+                                    text = swipeRightKeyLabel,
+                                    textColor = textColor,
+                                    fontSize = effectiveSwipeFontSize,
+                                    fontFamily = keyLabelFontFamily,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    mainContent()
+                }
+
+                // 键矮场景（LocalSwipeHintCorner，手机横屏）：提示画角标（上=右上角、下=底部），
+                // 与 SwipeableKeyButtonLandscape 同款，避免 offset 提示被键盘顶部裁掉。
+                // 键级放大提示（font_scale > 1）时贴顶居中，避免字号变大后被 offset 顶出键面裁切。
+                if (showSwipeUpHint) {
+                    val keyLabel = swipeUpHint!!
+                    // 含换行的多行键面提示（如双拼韵母助记 "ue\nve"）：完整按行渲染；
+                    // 单行沿用 ≤4 字符截断，行为不变。角标模式的 1.sp 行高会把多行叠死，仅单行适用。
+                    val hintLineCount = keyLabel.count { it == '\n' } + 1
+                    val displayText = if (hintLineCount > 1) keyLabel
+                        else if (keyLabel.length <= 4) keyLabel else keyLabel.take(4)
+                    Text(
+                        text = displayText,
+                        color = textColor.copy(alpha = if (hintExtraScale > 1f) hintAlpha else 0.6f),
+                        fontSize = effectiveSwipeFontSize,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        maxLines = hintLineCount,
+                        // 角标模式压掉默认行框：标签字体 metrics 的 ascent 大，不压行高字形会
+                        // 沉在行框下半部，视觉上贴不到键顶（与下方 badge 的 1.sp 同款）
+                        lineHeight = if (swipeHintCorner && hintLineCount == 1) 1.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                        modifier = when {
+                            swipeHintCorner -> Modifier
+                                .align(Alignment.TopEnd)
+                                // 平板大键上标离角更远（贴角顶点太局促），手机横屏维持紧凑 2/4dp
+                                .padding(
+                                    top = if (hintExtraScale > 1f) 5.dp else 2.dp,
+                                    end = if (hintExtraScale > 1f) 10.dp else 4.dp,
+                                )
+                            swipeFontScale > 1f -> Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 1.dp)
+                            else -> Modifier.offset(y = -hintOffset)
+                        },
+                        fontFamily = keyLabelFontFamily
+                    )
+                }
+
+                if (!swipeDownKeyLabel.isNullOrEmpty()) {
+                    // 多行处理与上滑提示同款（含 \n 完整渲染，单行 ≤4 字符截断）
+                    val hintLineCount = swipeDownKeyLabel.count { it == '\n' } + 1
+                    val displayText = if (hintLineCount > 1) swipeDownKeyLabel
+                        else if (swipeDownKeyLabel.length <= 4) swipeDownKeyLabel else swipeDownKeyLabel.take(4)
+                    Text(
+                        text = displayText,
+                        color = textColor.copy(alpha = 0.5f),
+                        fontSize = effectiveSwipeFontSize,
+                        fontWeight = FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                        maxLines = hintLineCount,
+                        lineHeight = if (swipeHintCorner && hintLineCount == 1) 1.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                        modifier = if (swipeHintCorner) Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 4.dp, bottom = 2.dp)
+                        else Modifier.offset(y = hintOffset),
+                        fontFamily = keyLabelFontFamily
+                    )
+                }
+
+                // 左右滑键面提示已随主字符以等权重行渲染（见上），此处不再单独绘制。
+
+                if (badgeText != null) {
+                    Text(
+                        text = badgeText,
+                        color = textColor.copy(alpha = 0.5f),
+                        fontSize = (10f * hintScale).sp,
+                        fontWeight = FontWeight.Normal,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        lineHeight = 1.sp,
+                        modifier = Modifier
                             .align(Alignment.TopEnd)
-                            // 平板大键上标离角更远（贴角顶点太局促），手机横屏维持紧凑 2/4dp
-                            .padding(
-                                top = if (hintExtraScale > 1f) 5.dp else 2.dp,
-                                end = if (hintExtraScale > 1f) 10.dp else 4.dp,
-                            )
-                        swipeFontScale > 1f -> Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 1.dp)
-                        else -> Modifier.offset(y = -hintOffset)
-                    },
-                    fontFamily = keyLabelFontFamily
-                )
-            }
-
-            if (!swipeDownKeyLabel.isNullOrEmpty()) {
-                // 多行处理与上滑提示同款（含 \n 完整渲染，单行 ≤4 字符截断）
-                val hintLineCount = swipeDownKeyLabel.count { it == '\n' } + 1
-                val displayText = if (hintLineCount > 1) swipeDownKeyLabel
-                    else if (swipeDownKeyLabel.length <= 4) swipeDownKeyLabel else swipeDownKeyLabel.take(4)
-                Text(
-                    text = displayText,
-                    color = textColor.copy(alpha = 0.5f),
-                    fontSize = effectiveSwipeFontSize,
-                    fontWeight = FontWeight.Normal,
-                    textAlign = TextAlign.Center,
-                    maxLines = hintLineCount,
-                    lineHeight = if (swipeHintCorner && hintLineCount == 1) 1.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
-                    modifier = if (swipeHintCorner) Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 4.dp, bottom = 2.dp)
-                    else Modifier.offset(y = hintOffset),
-                    fontFamily = keyLabelFontFamily
-                )
-            }
-
-            // 左右滑键面提示已随主字符以等权重行渲染（见上），此处不再单独绘制。
-
-            if (badgeText != null) {
-                Text(
-                    text = badgeText,
-                    color = textColor.copy(alpha = 0.5f),
-                    fontSize = (10f * hintScale).sp,
-                    fontWeight = FontWeight.Normal,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    lineHeight = 1.sp,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 6.dp, end = 6.dp)
-                )
+                            .padding(top = 6.dp, end = 6.dp)
+                    )
+                }
             }
         }
     }
+}
+
+/**
+ * 上滑提示文字：加粗并由字形墨迹框做光学居中（修正 `、` 等全角标点在 em 框内偏左/偏下）。
+ */
+@Composable
+private fun SwipeHintGlyphText(
+    text: String,
+    color: Color,
+    fontSize: TextUnit,
+    fontWeight: FontWeight,
+    maxLines: Int,
+    fontFamily: FontFamily?,
+    modifier: Modifier = Modifier,
+) {
+    var opticalOffset by remember(text, fontSize, fontWeight, fontFamily) { mutableStateOf(Offset.Zero) }
+    Text(
+        text = text,
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        textAlign = TextAlign.Center,
+        maxLines = maxLines,
+        modifier = modifier
+            // 上 1/3 区域较矮：允许文字按自然行高测量后居中绘制，避免大号上滑符号被约束裁切
+            .wrapContentHeight(align = Alignment.CenterVertically, unbounded = true)
+            .graphicsLayer {
+                translationX = opticalOffset.x
+                translationY = opticalOffset.y
+            },
+        fontFamily = fontFamily,
+        onTextLayout = { layout ->
+            val next = opticalShiftForLayout(layout, text)
+            if (abs(next.x - opticalOffset.x) > 0.5f || abs(next.y - opticalOffset.y) > 0.5f) {
+                opticalOffset = next
+            }
+        },
+    )
 }
 
 /**
@@ -2256,10 +2376,8 @@ fun SwipeableKeyButtonLandscape(
             mainFontSizeSp = effectiveFontSize,
         )
 
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
+        val keyLabel = swipeUpKeyLabel ?: swipeText
+        val mainContent: @Composable () -> Unit = {
             Text(
                 text = text,
                 color = textColor,
@@ -2271,36 +2389,69 @@ fun SwipeableKeyButtonLandscape(
                 fontFamily = keyFontFamily
             )
         }
-
-        val keyLabel = swipeUpKeyLabel ?: swipeText
-        if (keyLabel != null) {
-            Text(
-                text = keyLabel,
-                color = textColor.copy(alpha = 0.5f),
-                fontSize = effectiveSwipeFontSize.sp,
-                fontWeight = FontWeight.Normal,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                lineHeight = effectiveSwipeFontSize.sp,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 2.dp, end = 4.dp)
-            )
-        }
-        if (swipeDownKeyLabel != null) {
-            Text(
-                text = swipeDownKeyLabel,
-                color = textColor.copy(alpha = 0.5f),
-                fontSize = effectiveSwipeFontSize.sp,
-                fontWeight = FontWeight.Normal,
-                fontFamily = keyLabelFontFamily,
-                textAlign = TextAlign.Start,
-                maxLines = 1,
-                lineHeight = effectiveSwipeFontSize.sp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 4.dp, bottom = 2.dp)
-            )
+        if (!keyLabel.isNullOrEmpty() && swipeDownKeyLabel == null) {
+            // 与竖屏一致：上滑提示居上 1/3（加粗居中），主字符居下 2/3
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SwipeHintGlyphText(
+                        text = keyLabel,
+                        color = textColor.copy(alpha = 0.5f),
+                        fontSize = effectiveSwipeFontSize.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        fontFamily = keyLabelFontFamily,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(2f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    mainContent()
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                mainContent()
+            }
+            if (keyLabel != null) {
+                Text(
+                    text = keyLabel,
+                    color = textColor.copy(alpha = 0.5f),
+                    fontSize = effectiveSwipeFontSize.sp,
+                    fontWeight = FontWeight.Normal,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    lineHeight = effectiveSwipeFontSize.sp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 2.dp, end = 4.dp)
+                )
+            }
+            if (swipeDownKeyLabel != null) {
+                Text(
+                    text = swipeDownKeyLabel,
+                    color = textColor.copy(alpha = 0.5f),
+                    fontSize = effectiveSwipeFontSize.sp,
+                    fontWeight = FontWeight.Normal,
+                    fontFamily = keyLabelFontFamily,
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                    lineHeight = effectiveSwipeFontSize.sp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 4.dp, bottom = 2.dp)
+                )
+            }
         }
     }
 }

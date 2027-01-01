@@ -9,7 +9,7 @@
 #
 # 覆盖内容：
 #   · 中文 26 键 qwerty      —— 排布（第三行字母错位）、上滑提示（J/M 符号放大）、长按、底行 7 键及宽度
-#   · 英文 26 键 qwerty_en   —— 排布（第三行字母错位）、上滑提示（J/M 符号放大）、长按、底行 7 键及宽度
+#   · 英文 26 键 qwerty_en   —— 排布（第三行字母错位）、上滑提示（J/M 符号放大）、长按、底行 6 键及宽度（去掉 abc，空格加宽）
 #   · 数字面板 number        —— 三列布局（运算符柱 / 数字区 / 功能列）
 #   · 亮色/暗色主题 baidu_classic / baidu_classic_dark
 # 不覆盖：顶部工具栏、候选栏内部样式、滑动输入、键盘高度等（Xime 配置层不可控）。
@@ -112,7 +112,8 @@ keyboard:
   key:
     corner_radius: 4                    # 百度经典是小圆角，Xime 默认 8 偏圆
     spacing_x: 2.6                      # 实际横缝 = 2 * spacing_x ≈ 5.2dp
-    spacing_y: 5.5                      # 全键盘竖缝 = 2 * spacing_y = 11dp
+    spacing_y: 2.6                      # 实际竖缝 = 2 * spacing_y ≈ 5.2dp（与横缝一致）
+    qwerty: { spacing_x: 2.6, spacing_y: 2.6 }   # 横屏紧凑档行缝同值
     number: { spacing_x: 2.6, spacing_y: 2.5 }   # 数字面板行间缝更小
     symbol: { spacing_x: 2.6, spacing_y: 4 }
 
@@ -232,7 +233,7 @@ keyboard:
 
   # ==========================================================================
   # 英文 26 键（qwerty_en）
-  # 与中文同骨架；第二行上滑 ! @ # $ % & * ( )；底行第 3 键为 abc 深色键
+  # 与中文同骨架；第二行上滑 ! @ # $ % & * ( )；底行 6 键（去掉 abc，空格加宽补位）
   # ==========================================================================
   qwerty_en:
     button_layout: standard
@@ -243,7 +244,7 @@ keyboard:
         - [q, w, e, r, t, y, u, i, o, p]
         - [a, s, d, f, g, h, j, k, l]
         - [shift, z, x, c, v, b, n, m, delete]
-        - [mode_change, earth, abc, space, period, fu, enter]
+        - [mode_change, earth, space, period, fu, enter]
     keys:
       # ── 第一行：上滑 1-0；长按小写/大写 ──
       q: { tap: "q", swipe_up: "1", long_press: { display: "bubble", values: ["q", "Q"] } }
@@ -303,15 +304,9 @@ keyboard:
           values:
             - { label: "选择输入法", action: command, value: show_ime_picker }
 
-      # abc：百度英文键盘的分词键。Xime 没有「英文分词」动作，这里保留外观占位（action: none）。
-      # 如需赋予功能，可把 action 改为 cursor_right / space 等，或改为 command: mode_change_common_symbol。
-      abc:
-        width: 1.0
-        background: special
-        tap: { label: "abc", action: none, bubble: false }
-
+      # 空格：加宽补位（原 abc 键 1.0 并入空格 2.6 -> 3.6）
       space:
-        width: 2.6
+        width: 3.6
         tap: { action: space }
         long_press: { label: "语音", action: voice, bubble: false }
 

@@ -922,6 +922,7 @@ private fun QwertyRow(
                     onGestureAction = env.onGestureAction,
                     configVersion = env.configVersion,
                     compactButton = env.landscape,
+                    splitHintLayout = true,
                     isDarkTheme = env.isDarkTheme,
                 )
                 i = j
@@ -1523,6 +1524,7 @@ private fun CommaCell(env: QwertyRowEnv, modifier: Modifier) {
             shadowEnabled = env.shadowEnabled,
             shadowElevation = env.shadowElevation,
             shadowShapeRadius = env.shadowShapeRadius,
+            splitHintLayout = true,
         )
     }
 }
@@ -1649,6 +1651,7 @@ private fun EarthCell(env: QwertyRowEnv, modifier: Modifier) {
             shadowEnabled = env.shadowEnabled,
             shadowElevation = env.shadowElevation,
             shadowShapeRadius = env.shadowShapeRadius,
+            splitHintLayout = true,
         )
     }
 }
@@ -1771,6 +1774,8 @@ fun KeyboardRowWithConfig(
     keyWidths: List<Float>? = null,
     /** 手机横屏紧凑档：改用 [SwipeableKeyButtonLandscape]（主字符与上滑提示垂直堆叠、手势阈值收紧）。 */
     compactButton: Boolean = false,
+    /** QWERTY 分区布局：上滑提示占上 1/3（加粗居中）、主字符占下 2/3。 */
+    splitHintLayout: Boolean = false,
     /** 当前是否暗色主题：按键级 background_dark / text_color_dark 按此选择。 */
     isDarkTheme: Boolean = false,
 ) {
@@ -1960,6 +1965,7 @@ fun KeyboardRowWithConfig(
                     shadowEnabled = config.shadowEnabled,
                     shadowElevation = config.shadowElevation,
                     shadowShapeRadius = keyStyle.cornerRadius ?: config.shadowShapeRadius,
+                    splitHintLayout = splitHintLayout,
                 )
                 }
             }

@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -37,5 +39,20 @@ class KeyboardResponsiveSizingTest {
         assertEquals(27f, effectiveSwipeHintFontSize(11f, 1.7f, 1.35f, 1.6f, 27f), tolerance)
         // 未配置倍率时保持原自适应行为
         assertEquals(11f, effectiveSwipeHintFontSize(11f, 1f, 1f, 1f, 18f), tolerance)
+    }
+
+    @Test
+    fun opticalCenterShiftAlignsInkBoundsCenterToLayoutCenter() {
+        // 行框 100×100，墨迹框中心 (20, 35)，应右移 30、下移 15
+        val shift = opticalCenterShift(100f, 100f, Rect(10f, 20f, 30f, 50f))
+        assertEquals(30f, shift.x, tolerance)
+        assertEquals(15f, shift.y, tolerance)
+    }
+
+    @Test
+    fun opticalCenterShiftIgnoresEmptyOrInvalidBounds() {
+        assertEquals(Offset.Zero, opticalCenterShift(100f, 100f, Rect.Zero))
+        assertEquals(Offset.Zero, opticalCenterShift(0f, 100f, Rect(10f, 20f, 30f, 50f)))
+        assertEquals(Offset.Zero, opticalCenterShift(100f, 100f, Rect(10f, 20f, 10f, 50f)))
     }
 }
