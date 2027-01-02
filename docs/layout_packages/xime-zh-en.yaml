@@ -1,0 +1,202 @@
+# ============================================================================
+# 曦码 Xime 布局包：仅覆盖中文 26 键（qwerty）与英文 26 键（qwerty_en）
+# ----------------------------------------------------------------------------
+# 兼容原版 Xime（>= 3.7.0）：不修改数字面板、T9 九键、其他键盘与主题配色。
+# 原版不支持 font_scale，上滑小字形改用形似大字符作标签（✻ 显示，* 上屏）。
+# 回车图标改用布局包 themes/ 下的 SVG 资源（原版通过 icon 路径加载）。
+# ============================================================================
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.7.0"
+  platform: android
+  config_version: 1
+
+keyboard:
+  # 仅约束 26 键间距与圆角；未写全局 key，其他键盘保持原版默认
+  key:
+    qwerty: { spacing_x: 2.6, spacing_y: 2.6, corner_radius: 4 }
+
+  # ==========================================================================
+  # 中文 26 键（qwerty）
+  # 底行 7 键：123 1.5 / 中英 1.2 / ，1.0 / 空格 2.6 / 。1.0 / 符 1.2 / 回车 1.5
+  # ==========================================================================
+  qwerty:
+    button_layout: standard
+    layout:
+      columns: 10
+      row_align: uniform
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, earth, comma, space, period, fu, enter]
+    keys:
+      # ── 第一行：上滑数字；长按小写/大写 ──
+      q: { tap: "q", swipe_up: "1", long_press: { display: "bubble", values: ["q", "Q"] } }
+      w: { tap: "w", swipe_up: "2", long_press: { display: "bubble", values: ["w", "W"] } }
+      e: { tap: "e", swipe_up: "3", long_press: { display: "bubble", values: ["e", "E"] } }
+      r: { tap: "r", swipe_up: "4", long_press: { display: "bubble", values: ["r", "R"] } }
+      t: { tap: "t", swipe_up: "5", long_press: { display: "bubble", values: ["t", "T"] } }
+      y: { tap: "y", swipe_up: "6", long_press: { display: "bubble", values: ["y", "Y"] } }
+      u: { tap: "u", swipe_up: "7", long_press: { display: "bubble", values: ["u", "U"] } }
+      i: { tap: "i", swipe_up: "8", long_press: { display: "bubble", values: ["i", "I"] } }
+      o: { tap: "o", swipe_up: "9", long_press: { display: "bubble", values: ["o", "O"] } }
+      p: { tap: "p", swipe_up: "0", long_press: { display: "bubble", values: ["p", "P"] } }
+
+      # ── 第二行：上滑 ~ @ # $ % & ✻ ( ) ──
+      a: { tap: "a", swipe_up: "~", long_press: { display: "bubble", values: ["a", "A"] } }
+      s: { tap: "s", swipe_up: { label: "@", value: "@" }, long_press: { display: "bubble", values: ["s", "S"] } }
+      d: { tap: "d", swipe_up: "#", long_press: { display: "bubble", values: ["d", "D"] } }
+      f: { tap: "f", swipe_up: "$", long_press: { display: "bubble", values: ["f", "F"] } }
+      g: { tap: "g", swipe_up: "%", long_press: { display: "bubble", values: ["g", "G"] } }
+      h: { tap: "h", swipe_up: "&", long_press: { display: "bubble", values: ["h", "H"] } }
+      j: { tap: "j", swipe_up: { label: "✻", value: "*" }, long_press: { display: "bubble", values: ["j", "J"] } }
+      k: { tap: "k", swipe_up: "(", long_press: { display: "bubble", values: ["k", "K"] } }
+      l: { tap: "l", swipe_up: ")", long_press: { display: "bubble", values: ["l", "L"] } }
+
+      # ── 第三行：上滑 ' / - _ : ; 、 ──
+      z: { tap: "z", swipe_up: "'", long_press: { display: "bubble", values: ["z", "Z"] } }
+      x: { tap: "x", swipe_up: "/", long_press: { display: "bubble", values: ["x", "X"] } }
+      c: { tap: "c", swipe_up: "-", long_press: { display: "bubble", values: ["c", "C"] } }
+      v: { tap: "v", swipe_up: "_", long_press: { display: "bubble", values: ["v", "V"] } }
+      b: { tap: "b", swipe_up: ":", long_press: { display: "bubble", values: ["b", "B"] } }
+      n: { tap: "n", swipe_up: ";", long_press: { display: "bubble", values: ["n", "N"] } }
+      m: { tap: "m", swipe_up: "、", long_press: { display: "bubble", values: ["m", "M"] } }
+
+      # 第三行错位：shift=1.0、delete=2.0，与 7 个字母合计权重 10
+      shift: { width: 1.0 }
+      delete: { width: 2.0 }
+
+      # ── 第四行（底行）──
+      mode_change:
+        width: 1.5
+        tap: { label: "123", action: command, value: mode_change_number, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "数字", action: command, value: mode_change_number }
+            - { label: "常用符号", action: command, value: mode_change_common_symbol }
+
+      earth:
+        width: 1.2
+        background: special
+        tap: { label: "中/英", action: toggle_ascii, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "选择输入法", action: command, value: show_ime_picker }
+
+      comma:
+        width: 1.0
+        tap: { label: "，", value: "," }
+        swipe_up: { label: "!", value: "!" }
+
+      space:
+        width: 2.6
+        tap: { action: space }
+        long_press: { label: "语音", action: voice, bubble: false }
+
+      period:
+        width: 1.0
+        tap: { label: "。", value: "." }
+        swipe_up: { label: "?", value: "?" }
+
+      fu:
+        width: 1.2
+        background: special
+        tap: { label: "符", action: command, value: symbol, bubble: false }
+
+      enter:
+        width: 1.5
+        background: accent
+        tap: { action: enter, icon: "themes/xime_enter.svg" }
+
+  # ==========================================================================
+  # 英文 26 键（qwerty_en）
+  # 与中文同骨架；底行 6 键（去掉 abc，空格加宽补位）
+  # ==========================================================================
+  qwerty_en:
+    button_layout: standard
+    layout:
+      columns: 10
+      row_align: uniform
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, earth, space, period, fu, enter]
+    keys:
+      # ── 第一行：上滑 1-0；长按小写/大写 ──
+      q: { tap: "q", swipe_up: "1", long_press: { display: "bubble", values: ["q", "Q"] } }
+      w: { tap: "w", swipe_up: "2", long_press: { display: "bubble", values: ["w", "W"] } }
+      e: { tap: "e", swipe_up: "3", long_press: { display: "bubble", values: ["e", "E"] } }
+      r: { tap: "r", swipe_up: "4", long_press: { display: "bubble", values: ["r", "R"] } }
+      t: { tap: "t", swipe_up: "5", long_press: { display: "bubble", values: ["t", "T"] } }
+      y: { tap: "y", swipe_up: "6", long_press: { display: "bubble", values: ["y", "Y"] } }
+      u: { tap: "u", swipe_up: "7", long_press: { display: "bubble", values: ["u", "U"] } }
+      i: { tap: "i", swipe_up: "8", long_press: { display: "bubble", values: ["i", "I"] } }
+      o: { tap: "o", swipe_up: "9", long_press: { display: "bubble", values: ["o", "O"] } }
+      p: { tap: "p", swipe_up: "0", long_press: { display: "bubble", values: ["p", "P"] } }
+
+      # ── 第二行：上滑 ! @ # $ % & ✻ ( ) ──
+      a: { tap: "a", swipe_up: "!", long_press: { display: "bubble", values: ["a", "A"] } }
+      s: { tap: "s", swipe_up: { label: "@", value: "@" }, long_press: { display: "bubble", values: ["s", "S"] } }
+      d: { tap: "d", swipe_up: "#", long_press: { display: "bubble", values: ["d", "D"] } }
+      f: { tap: "f", swipe_up: "$", long_press: { display: "bubble", values: ["f", "F"] } }
+      g: { tap: "g", swipe_up: "%", long_press: { display: "bubble", values: ["g", "G"] } }
+      h: { tap: "h", swipe_up: "&", long_press: { display: "bubble", values: ["h", "H"] } }
+      j: { tap: "j", swipe_up: { label: "✻", value: "*" }, long_press: { display: "bubble", values: ["j", "J"] } }
+      k: { tap: "k", swipe_up: "(", long_press: { display: "bubble", values: ["k", "K"] } }
+      l: { tap: "l", swipe_up: ")", long_press: { display: "bubble", values: ["l", "L"] } }
+
+      # ── 第三行：上滑 ' / - _ : ; ? ──
+      z: { tap: "z", swipe_up: "'", long_press: { display: "bubble", values: ["z", "Z"] } }
+      x: { tap: "x", swipe_up: "/", long_press: { display: "bubble", values: ["x", "X"] } }
+      c: { tap: "c", swipe_up: "-", long_press: { display: "bubble", values: ["c", "C"] } }
+      v: { tap: "v", swipe_up: "_", long_press: { display: "bubble", values: ["v", "V"] } }
+      b: { tap: "b", swipe_up: ":", long_press: { display: "bubble", values: ["b", "B"] } }
+      n: { tap: "n", swipe_up: ";", long_press: { display: "bubble", values: ["n", "N"] } }
+      m: { tap: "m", swipe_up: "?", long_press: { display: "bubble", values: ["m", "M"] } }
+
+      shift: { width: 1.0 }
+      delete: { width: 2.0 }
+
+      # ── 第四行（底行，6 键）──
+      mode_change:
+        width: 1.5
+        tap: { label: "123", action: command, value: mode_change_number, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "数字", action: command, value: mode_change_number }
+            - { label: "常用符号", action: command, value: mode_change_common_symbol }
+
+      earth:
+        width: 1.2
+        background: special
+        tap: { label: "英/中", action: toggle_ascii, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "选择输入法", action: command, value: show_ime_picker }
+
+      space:
+        width: 3.6
+        tap: { action: space }
+        long_press: { label: "语音", action: voice, bubble: false }
+
+      period:
+        width: 1.0
+        tap: { label: ".", value: "." }
+        swipe_up: { label: ",", value: "," }
+
+      fu:
+        width: 1.2
+        background: special
+        tap: { label: "符", action: command, value: symbol, bubble: false }
+
+      enter:
+        width: 1.5
+        background: accent
+        tap: { action: enter, icon: "themes/xime_enter.svg" }

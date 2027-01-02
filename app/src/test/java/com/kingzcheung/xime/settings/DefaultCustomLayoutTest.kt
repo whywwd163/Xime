@@ -54,7 +54,7 @@ class DefaultCustomLayoutTest {
         assertEquals("*", en["j"]!!.swipeUp!!.label)
         assertEquals(1.6f, en["j"]!!.swipeUp!!.fontScale, 0.001f)
         assertEquals("?", en["m"]!!.swipeUp!!.value)
-        assertEquals(1.6f, en["m"]!!.swipeUp!!.fontScale, 0.001f)
+        assertEquals(1f, en["m"]!!.swipeUp!!.fontScale, 0.001f)
     }
 
     private fun repoFile(rel: String): File {

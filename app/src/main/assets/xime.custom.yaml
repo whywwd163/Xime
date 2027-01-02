@@ -277,7 +277,7 @@ keyboard:
       v: { tap: "v", swipe_up: "_", long_press: { display: "bubble", values: ["v", "V"] } }
       b: { tap: "b", swipe_up: ":", long_press: { display: "bubble", values: ["b", "B"] } }
       n: { tap: "n", swipe_up: ";", long_press: { display: "bubble", values: ["n", "N"] } }
-      m: { tap: "m", swipe_up: { label: "?", value: "?", font_scale: 1.6 }, long_press: { display: "bubble", values: ["m", "M"] } }
+      m: { tap: "m", swipe_up: "?", long_press: { display: "bubble", values: ["m", "M"] } }
 
       # 第三行错位排列：shift=1.0、delete=2.0，与 7 个字母合计权重 10，
       # Z/X/C/V/B/N/M 恰好居中于上一行键缝（与中文 qwerty 一致）。
